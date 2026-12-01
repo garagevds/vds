@@ -12,7 +12,7 @@ export const firebaseConfig = {
 };
 
 // Public contact email shown to customers / used for reference.
-export const publicContactEmail = "swtv1429@gmail.com";
+export const publicContactEmail = "markyrenz4@gmail.com";
 export const currencySymbol = "₱";
 export const socialLinks = {
   facebook: "",  // e.g. https://facebook.com/your-page
