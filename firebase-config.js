@@ -1,4 +1,6 @@
-
+// 1) Create a Firebase project at https://console.firebase.google.com/
+// 2) Register a Web App and copy its config values below.
+// Do not put service-account credentials or private API secrets in this file.
 export const firebaseConfig = {
   apiKey: "AIzaSyCa1S8uE4-t3CY5pRfPe0NOKJHBrLjUatY",
   authDomain: "vdsgarage-b9e18.firebaseapp.com",
@@ -9,11 +11,11 @@ export const firebaseConfig = {
   measurementId: "G-7VGZ1MS6WV"
 };
 
+// Public contact email shown to customers / used for reference.
 export const publicContactEmail = "markyrenz4@gmail.com";
 export const currencySymbol = "₱";
-
 export const socialLinks = {
-  facebook: "",
+  facebook: "",  // e.g. https://facebook.com/your-page
   instagram: "",
   tiktok: "",
   youtube: ""
