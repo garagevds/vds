@@ -229,7 +229,7 @@ $("#cancelEditor").onclick = () => $("#carEditor").close();
 $("#carForm").addEventListener("submit", async e => {
   e.preventDefault();
   const f = e.currentTarget;
-  const b = f.querySelector('button[type="submit"]');
+const b = f.querySelector('.editor-actions .btn-primary');
   b.disabled = true;
   $("#carSaveMessage").textContent = "Saving build…";
   try {
