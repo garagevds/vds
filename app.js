@@ -8,13 +8,7 @@ let vehicles = [];
 let analyticsReady = false;
 
 function safeText(v=""){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function placeholderCars(){
- return [
-  {id:"sample1",name:"Nissan Silvia S15",year:"2002",category:"DRIFT",style:"Drift Spec",price:1850,power:"482 WHP",drive:"RWD",transmission:"6-Speed",description:"A sharp street-and-drift inspired CPM2 showcase build.",image:"https://images.unsplash.com/photo-1583121274602-3e2820c69888?auto=format&fit=crop&w=1000&q=85",featured:true,active:true},
-  {id:"sample2",name:"Toyota Supra",year:"1998",category:"JDM",style:"Street Build",price:2200,power:"550 HP",drive:"RWD",transmission:"6-Speed",description:"A timeless JDM-inspired setup with unmistakable presence.",image:"https://images.unsplash.com/photo-1626668893632-6f3a4466d22f?auto=format&fit=crop&w=1000&q=85",featured:true,active:true},
-  {id:"sample3",name:"Porsche 911",year:"2020",category:"SUPERCAR",style:"Track Inspired",price:3400,power:"450 HP",drive:"RWD",transmission:"PDK",description:"A precision-inspired sports car setup.",image:"https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1000&q=85",featured:true,active:true}
- ];
-}
+
 function render(){
  const q=$("#searchInput").value.trim().toLowerCase(),cat=$("#typeFilter").value,sort=$("#sortFilter").value;
  let list=vehicles.filter(v=>v.active!==false&&(cat==="all"||v.category===cat)&&`${v.name} ${v.style} ${v.category} ${v.year}`.toLowerCase().includes(q));
