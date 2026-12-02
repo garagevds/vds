@@ -3,5 +3,5 @@
 // Never put your Cloudinary API Secret in this file.
 export const cloudinaryConfig = {
   cloudName: "lds9xgxy",
-  uploadPreset: "image_collector"
+  uploadPreset: "image_collectors"
 };
