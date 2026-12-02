@@ -1,20 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Replace this with the exact email of the account you create for the site administrator.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == "markyrenz4@gmail.com";
+    }
 
-export const firebaseConfig = {
-  apiKey: "AIzaSyCa1S8uE4-t3CY5pRfPe0NOKJHBrLjUatY",
-  authDomain: "vdsgarage-b9e18.firebaseapp.com",
-  projectId: "vdsgarage-b9e18",
-  storageBucket: "vdsgarage-b9e18.firebasestorage.app",
-  messagingSenderId: "447387048806",
-  appId: "1:447387048806:web:4c37ef82a2ca2f870346a7",
-  measurementId: "G-7VGZ1MS6WV"
-};
+    match /cars/{carId} {
+      // Public visitors can read only active public listings.
+      allow read: if (isAdmin() || (resource.data.active == true));
+      allow create, update, delete: if isAdmin();
+    }
 
-export const publicContactEmail = "markyrenz4@gmail.com";
-export const currencySymbol = "₱";
+    match /inquiries/{inquiryId} {
+      // Visitors can submit a limited inquiry. Only admin can read/update/delete.
+      allow create: if request.resource.data.keys().hasOnly([
+          "name", "email", "interest", "message", "status", "source", "createdAt"
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 80
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 160
+        && request.resource.data.interest is string
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 10
+        && request.resource.data.message.size() <= 2000
+        && request.resource.data.status == "new"
+        && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isAdmin();
+    }
 
-export const socialLinks = {
-  facebook: "",
-  instagram: "",
-  tiktok: "",
-  youtube: ""
-};
+    match /siteEvents/{eventId} {
+      allow create: if request.resource.data.keys().hasOnly([
+          "type", "vehicleId", "interest", "createdAt"
+        ])
+        && request.resource.data.type in ["vehicle_view", "inquiry_submitted", "page_view"]
+        && request.resource.data.createdAt == request.time;
+      allow read: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+  }
+}
