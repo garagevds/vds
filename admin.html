@@ -9,5 +9,32 @@
 <div class="admin-footnote">Analytics shown here are first-party website events recorded in Firestore. They are not Meta/TikTok ad impressions, reach, or CPM. Connect each platform's official analytics for paid campaign reporting.</div>
 </section></main>
 <dialog id="carEditor" class="editor-dialog"><form id="carForm" class="editor-form"><div class="editor-head"><div><p class="eyebrow">INVENTORY / EDITOR</p><h2 id="editorTitle">ADD <em>BUILD.</em></h2></div><button type="button" class="dialog-close" id="editorClose">×</button></div><input type="hidden" name="id"><div class="editor-grid">
-<label>Vehicle name<input name="name" required maxlength="90"></label><label>Year / model<input name="year" maxlength="30" placeholder="e.g. 2020"></label><label>Category<select name="category" required><option>JDM</option><option>SUPERCAR</option><option>MUSCLE</option><option>DRIFT</option><option>EURO</option></select></label><label>Style<input name="style" required maxlength="50" placeholder="e.g. Drift Spec"></label><label>Display price<input name="price" type="number" min="0" step="1" required></label><label>Power / setup<input name="power" maxlength="60" placeholder="e.g. 482 WHP"></label><label>Drivetrain<input name="drive" maxlength="30" placeholder="RWD"></label><label>Transmission<input name="transmission" maxlength="40"></label><label class="span-2">Image URL<input name="image" type="url" placeholder="https://…"></label><label class="span-2">Description<textarea name="description" required minlength="5" maxlength="600" rows="3"></textarea></label><label class="check-label"><input type="checkbox" name="active" checked> Visible on public website</label><label class="check-label"><input type="checkbox" name="featured"> Featured build</label></div><p id="carSaveMessage" class="form-note"></p><div class="editor-actions"><button type="button" class="btn btn-outline" id="cancelEditor">CANCEL</button><button class="btn btn-primary">SAVE BUILD ↗</button></div></form></dialog>
+<label>Vehicle name<input name="name" required maxlength="90"></label><label>Year / model<input name="year" maxlength="30" placeholder="e.g. 2020"></label><label>Category<select name="category" required><option>JDM</option><option>SUPERCAR</option><option>MUSCLE</option><option>DRIFT</option><option>EURO</option></select></label><label>Style<input name="style" required maxlength="50" placeholder="e.g. Drift Spec"></label><label>Display price<input name="price" type="number" min="0" step="1" required></label><label>Power / setup<input name="power" maxlength="60" placeholder="e.g. 482 WHP"></label><label>Drivetrain<input name="drive" maxlength="30" placeholder="RWD"></label><label>Transmission<input name="transmission" maxlength="40"></label><div class="span-2 image-upload-field">
+  <label>VEHICLE IMAGE</label>
+
+  <div id="imageDropZone" class="image-drop-zone">
+    <input
+      type="file"
+      id="imageFile"
+      accept="image/*"
+      hidden
+    >
+
+    <div id="imageUploadPrompt">
+      <span class="upload-icon">↑</span>
+      <strong>DRAG & DROP YOUR IMAGE HERE</strong>
+      <span>or click to browse files</span>
+      <small>JPG, PNG, WEBP • Maximum 8MB</small>
+    </div>
+
+    <img id="imagePreview" alt="Vehicle image preview" hidden>
+  </div>
+
+  <p id="imageFileName" class="image-file-name">
+    No image selected
+  </p>
+
+  <!-- Stores the Firebase image URL in Firestore -->
+  <input type="hidden" name="image">
+</div><label class="span-2">Description<textarea name="description" required minlength="5" maxlength="600" rows="3"></textarea></label><label class="check-label"><input type="checkbox" name="active" checked> Visible on public website</label><label class="check-label"><input type="checkbox" name="featured"> Featured build</label></div><p id="carSaveMessage" class="form-note"></p><div class="editor-actions"><button type="button" class="btn btn-outline" id="cancelEditor">CANCEL</button><button class="btn btn-primary">SAVE BUILD ↗</button></div></form></dialog>
 <script type="module" src="admin.js"></script></body></html>
