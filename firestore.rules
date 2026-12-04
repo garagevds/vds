@@ -1,20 +1,43 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Replace this with the exact email of the account you create for the site administrator.
     function isAdmin() {
       return request.auth != null
-        && request.auth.token.email == "markyrenz4@gmail.com";
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
     }
-
+    match /admins/{adminUid} {
+      allow read: if request.auth != null && request.auth.uid == adminUid;
+      allow write: if false;
+    }
     match /cars/{carId} {
-      // Public visitors can read only active public listings.
-      allow read: if (isAdmin() || (resource.data.active == true));
+      allow read: if isAdmin() || resource.data.active == true;
       allow create, update, delete: if isAdmin();
     }
-
+    match /purchaseRequests/{requestId} {
+      allow create: if request.resource.data.keys().hasOnly([
+          "vehicleId","vehicleName","displayValue","sellerName","sellerEmail","sellerPhone",
+          "buyerName","buyerEmail","buyerPhone","buyerMessage","status","createdAt"
+        ])
+        && request.resource.data.vehicleId is string
+        && request.resource.data.vehicleName is string
+        && request.resource.data.sellerEmail is string
+        && request.resource.data.buyerName is string
+        && request.resource.data.buyerName.size() >= 2
+        && request.resource.data.buyerName.size() <= 80
+        && request.resource.data.buyerEmail is string
+        && request.resource.data.buyerEmail.size() <= 160
+        && request.resource.data.buyerPhone is string
+        && request.resource.data.buyerMessage is string
+        && request.resource.data.buyerMessage.size() <= 1000
+        && request.resource.data.status == "pending"
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/cars/$(request.resource.data.vehicleId))
+        && get(/databases/$(database)/documents/cars/$(request.resource.data.vehicleId)).data.active == true
+        && get(/databases/$(database)/documents/cars/$(request.resource.data.vehicleId)).data.sellerEmail == request.resource.data.sellerEmail;
+      allow read, update, delete: if isAdmin();
+    }
     match /inquiries/{inquiryId} {
-      // Visitors can submit a limited inquiry. Only admin can read/update/delete.
       allow create: if request.resource.data.keys().hasOnly([
           "name", "email", "interest", "message", "status", "source", "createdAt"
         ])
@@ -31,15 +54,11 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow read, update, delete: if isAdmin();
     }
-
     match /siteEvents/{eventId} {
-      allow create: if request.resource.data.keys().hasOnly([
-          "type", "vehicleId", "interest", "createdAt"
-        ])
+      allow create: if request.resource.data.keys().hasOnly(["type", "vehicleId", "interest", "createdAt"])
         && request.resource.data.type in ["vehicle_view", "inquiry_submitted", "page_view"]
         && request.resource.data.createdAt == request.time;
-      allow read: if isAdmin();
-      allow update, delete: if isAdmin();
+      allow read, update, delete: if isAdmin();
     }
   }
 }
