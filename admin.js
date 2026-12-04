@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { currencySymbol } from "./firebase-config.js";
 import { cloudinaryConfig } from "./cloudinary-config.js";
 
@@ -42,24 +42,57 @@ $("#loginForm").addEventListener("submit", async e => {
 
 onAuthStateChanged(auth, async user => {
   currentUser = user;
-  if (user) {
-    $("#loginPanel").classList.add("hidden");
-    $("#dashboard").classList.remove("hidden");
-    $("#logoutBtn").classList.remove("hidden");
-    $("#signedInAs").textContent = `Signed in as ${user.email}`;
-    await refreshAll();
-  } else {
+  if (!user) {
     $("#loginPanel").classList.remove("hidden");
     $("#dashboard").classList.add("hidden");
     $("#logoutBtn").classList.add("hidden");
+    return;
+  }
+
+  // Verify the signed-in account against the owner-managed UID allowlist
+  // before exposing the dashboard or attempting collection queries.
+  $("#loginPanel").classList.add("hidden");
+  $("#dashboard").classList.add("hidden");
+  $("#logoutBtn").classList.remove("hidden");
+  $("#signedInAs").textContent = `Signed in as ${user.email || user.uid}`;
+  showError($("#loginMessage"), "Checking administrator access…");
+
+  try {
+    const adminRef = doc(db, "admins", user.uid);
+    const adminSnap = await getDoc(adminRef);
+    if (!adminSnap.exists() || adminSnap.data().active !== true) {
+      showError($("#loginMessage"),
+        "This account is signed in but is not an active administrator. In Firestore, create admins/{YOUR_EXACT_AUTH_UID} with Boolean active = true. Then sign out and sign in again.");
+      await signOut(auth);
+      return;
+    }
+    $("#loginPanel").classList.add("hidden");
+    $("#dashboard").classList.remove("hidden");
+    showError($("#loginMessage"), "");
+    await refreshAll();
+  } catch (err) {
+    console.error("Admin access verification failed:", err);
+    showError($("#loginMessage"),
+      `Could not verify administrator access (${err.code || "unknown error"}). Check that the published Firestore rules allow a signed-in user to read only their own admins/{uid} document, and confirm the Firebase project ID.`);
+    $("#dashboard").classList.add("hidden");
+    $("#loginPanel").classList.remove("hidden");
   }
 });
 $("#logoutBtn").addEventListener("click", () => signOut(auth));
 $("#refreshBtn").addEventListener("click", refreshAll);
 
 async function refreshAll() {
-  try { await Promise.all([loadInventory(), loadInquiries(), loadEvents(), loadPurchaseRequests()]); }
-  catch (e) { console.error(e); showError($("#loginMessage"), "Access or data error. Confirm this account is listed in Firestore → admins using its Firebase Auth UID, and check Firestore rules."); $("#dashboard").classList.add("hidden"); $("#loginPanel").classList.remove("hidden"); }
+  try {
+    await Promise.all([loadInventory(), loadInquiries(), loadEvents(), loadPurchaseRequests()]);
+  } catch (e) {
+    console.error("Admin dashboard data load failed:", e);
+    const collectionHint = e.code === "permission-denied"
+      ? " Firebase rejected a read. Verify that the latest firestore.rules are published to the same Firebase project configured in firebase-config.js, and that this account has admins/{UID} with active=true."
+      : "";
+    showError($("#loginMessage"), `Dashboard could not load (${e.code || "unknown error"}): ${e.message || "Unknown error"}.${collectionHint}`);
+    $("#dashboard").classList.add("hidden");
+    $("#loginPanel").classList.remove("hidden");
+  }
 }
 
 async function loadInventory() {
