@@ -10,7 +10,7 @@ export const firebaseConfig = {
 };
 
 export const publicContactEmail = "markyrenz4@gmail.com";
-export const currencySymbol = "₱";
+export const currencySymbol = "VDS ";
 
 export const socialLinks = {
   facebook: "",
