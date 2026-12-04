@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#090a0c">
     <meta name="description"
-        content="Vanta Drive Society — a community for car designers, drivers and drifters. Different roads. One standard.">
-    <title>VANTA DRIVE SOCIETY — Different Roads. One Standard.</title>
+        content="VDS Garage — browse CPM2 virtual vehicle listings, view three car angles, and contact sellers directly. No online payments.">
+    <title>VDS GARAGE — CPM2 Vehicle Marketplace</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -20,12 +20,12 @@
     <div class="announcement"><span class="pulse"></span> VANTA DRIVE SOCIETY <span class="announcement-right">DIFFERENT
             ROADS. ONE STANDARD.</span></div>
     <header class="site-header">
-        <a class="brand" href="#home" aria-label="Vanta Drive Society home"><img class="brand-logo" src="vds_logo.webp"
+        <a class="brand" href="#home" aria-label="Vanta Drive Society home"><img class="brand-logo" src="image/vds_logo.webp"
                 alt="Vanta Drive Society crest"><span>VANTA<span class="brand-light"> DRIVE SOCIETY</span><small>VISION
                     • DRIVE • STANDARD</small></span></a>
         <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰</button>
         <nav id="mainNav"><a href="#collection">COLLECTION</a><a href="#about">ABOUT</a><a href="#campaign">HOW IT
-                WORKS</a><a href="#contact" class="nav-cta">CONTACT VDS ↗</a></nav>
+                WORKS</a><a href="#contact" class="nav-cta">CONTACT VDS ↗</a><button type="button" class="cart-nav-btn" id="cartOpen">CART <span id="cartCount">0</span></button></nav>
     </header>
     <main>
         <section class="hero" id="home">
@@ -33,8 +33,7 @@
             <div class="hero-content">
                 <p class="eyebrow"><span></span> VISION • DRIVE • STANDARD</p>
                 <h1>DIFFERENT<br><em>ROADS.</em></h1>
-                <p class="hero-copy">A community for car designers, drivers, and drifters. We bring distinct builds,
-                    creative expression, and a shared respect for the road together.</p>
+                <p class="hero-copy">Browse CPM2 vehicles listed by the community. Compare each build, inspect three photo angles, and contact the actual seller directly to discuss an in-game deal.</p>
                 <div class="hero-actions"><a class="btn btn-primary" href="#collection">EXPLORE THE BUILDS
                         <b>↗</b></a><a class="text-link" href="#contact">SUBMIT YOUR BUILD <span>→</span></a></div>
                 <div class="hero-stats">
@@ -62,30 +61,26 @@
                     <p class="eyebrow">01 / THE LINEUP</p>
                     <h2>THE <em>LINEUP.</em></h2>
                 </div>
-                <p class="section-intro">Discover featured community builds. Explore each setup, get the details, and
-                    connect with the people behind the work.</p>
+                <p class="section-intro">Find your next CPM2 ride. Search listings, compare setups, view the car from multiple angles, and contact its seller directly.</p>
             </div>
             <div class="filters"><label class="search-box"><span>⌕</span><input id="searchInput" type="search"
-                        placeholder="Search make, model, or style…" aria-label="Search vehicles"></label><select
-                    id="typeFilter">
+                        placeholder="Search vehicle, model, seller, or style…" aria-label="Search vehicles"></label><select id="typeFilter" aria-label="Filter by category">
                     <option value="all">ALL CATEGORIES</option>
                     <option>JDM</option>
-                    <option>CLEAN BUILD</option>
-                    <option>PAID CAR</option>
-                    <option>EVENT CAR</option>
-                    <option>DRIFT CAR</option>
+                    <option>SUPERCAR</option>
+                    <option>MUSCLE</option>
+                    <option>DRIFT</option>
+                    <option>EURO</option>
                 </select><select id="sortFilter">
                     <option value="featured">FEATURED</option>
                     <option value="low">VALUE: LOW TO HIGH</option>
                     <option value="high">VALUE: HIGH TO LOW</option>
                 </select></div>
-            <div class="inventory-meta"><span id="resultCount">LOADING BUILDS…</span><span>SELECT A BUILD TO VIEW
-                    DETAILS ↗</span></div>
+            <div class="inventory-meta"><span id="resultCount">LOADING LISTINGS…</span><span>SELECT A CAR TO VIEW DETAILS ↗</span></div>
             <div class="car-grid" id="carGrid">
                 <div class="empty-state">LOADING THE VDS LINEUP…</div>
             </div>
-            <p class="demo-note" id="inventoryNote">Virtual CPM2 showcases. In-game values and availability are subject
-                to confirmation.</p>
+            <p class="demo-note" id="inventoryNote">CPM2 in-game listings only. Contact the listed seller to confirm availability, negotiate, and arrange payment directly. VDS does not collect payments.</p>
         </section>
         <section class="manifesto" id="about">
             <div class="manifesto-image"><img
@@ -108,8 +103,7 @@
                     <p class="eyebrow">03 / THE VDS EXPERIENCE</p>
                     <h2>FROM SCROLL<br>TO <em>SHOWTIME.</em></h2>
                 </div>
-                <p class="section-intro">A simple journey from social discovery to a direct conversation with Vanta
-                    Drive Society.</p>
+                <p class="section-intro">Browse a listing, inspect the car, then speak directly with the seller. No checkout, no online payment, and no middleman.</p>
             </div>
             <div class="journey">
                 <div class="journey-step"><b>01</b><span class="step-icon">◎</span>
@@ -121,12 +115,12 @@
                     <p>Browse CPM2 builds, designs, setups, and showcase details.</p>
                 </div>
                 <div class="journey-step"><b>03</b><span class="step-icon">↗</span>
-                    <h3>CONNECT</h3>
-                    <p>Send a question, request a build showcase, or discuss an in-game arrangement.</p>
+                    <h3>CONTACT SELLER</h3>
+                    <p>Use the seller's email or phone details to ask questions and negotiate directly.</p>
                 </div>
                 <div class="journey-step"><b>04</b><span class="step-icon">✦</span>
-                    <h3>CONFIRM</h3>
-                    <p>Coordinate directly and verify all in-game details before any exchange.</p>
+                    <h3>ARRANGE DIRECTLY</h3>
+                    <p>Agree on the price, payment method, and in-game handover with the seller yourself.</p>
                 </div>
             </div>
         </section>
@@ -134,14 +128,12 @@
             <div class="contact-left">
                 <p class="eyebrow">04 / START A CONVERSATION</p>
                 <h2>YOUR NEXT<br>MOVE <em>STARTS HERE.</em></h2>
-                <p>Interested in a build, want to submit your car, or have a collaboration idea? Send Vanta Drive
-                    Society a message.</p>
+                <p>Need help with the website or want to list your CPM2 vehicle? Contact VDS. For a specific car, use the seller contact details on its listing.</p>
                 <div class="social-links" id="socialLinks"></div>
-                <p class="small-muted">For CPM2 virtual content only. Vanta Drive Society does not process real-world
-                    vehicle sales or payments.</p>
+                <p class="small-muted">CPM2 virtual vehicles only. No online payment is collected by VDS; buyers and sellers arrange transactions independently.</p>
             </div>
             <form class="inquiry-form" id="inquiryForm">
-                <div class="form-top"><span>VDS / CONTACT FORM</span><span>WE'LL GET BACK TO YOU</span></div><label>Your
+                <div class="form-top"><span>VDS / WEBSITE SUPPORT</span><span>ADMIN CONTACT</span></div><label>Your
                     name<input name="name" required minlength="2" maxlength="80"
                         placeholder="Enter your name"></label><label>Email address<input name="email" type="email"
                         required maxlength="160" placeholder="you@example.com"></label><label>What are you interested
@@ -156,18 +148,32 @@
                     </select></label><label>Message<textarea name="message" required minlength="10" maxlength="2000"
                         rows="4" placeholder="Tell us what you're looking for…"></textarea></label><button
                     class="btn btn-primary submit-btn" type="submit">SEND MESSAGE <b>↗</b></button>
-                <p class="form-note" id="formMessage" role="status">Your message is sent securely when the website
-                    database is connected.</p>
+                <p class="form-note" id="formMessage" role="status">This form is for website support and listing requests. For a vehicle purchase, contact the seller directly from that vehicle's details.</p>
             </form>
         </section>
     </main>
-    <footer><a class="brand footer-brand" href="#home"><img class="brand-logo" src="vds_logo.webp"
+    <footer><a class="brand footer-brand" href="#home"><img class="brand-logo" src="image/vds_logo.webp"
                 alt="Vanta Drive Society crest"><span>VANTA<span class="brand-light"> DRIVE SOCIETY</span><small>VISION
                     • DRIVE • STANDARD</small></span></a><span>© <span id="year"></span> VANTA DRIVE SOCIETY. COMMUNITY
             PROJECT.</span><a href="#home">BACK TO TOP ↑</a></footer>
     <dialog id="carDialog" class="car-dialog"><button class="dialog-close" id="dialogClose"
             aria-label="Close details">×</button>
         <div id="dialogContent"></div>
+    </dialog>
+    <dialog id="cartDialog" class="car-dialog cart-dialog">
+      <button class="dialog-close" id="cartClose" aria-label="Close cart">×</button>
+      <div class="cart-content"><p class="eyebrow">VDS / PURCHASE REQUEST</p><h2>YOUR <em>CART.</em></h2>
+        <p class="demo-note">Adding a vehicle here does not reserve or purchase it. Submit your request to create a PENDING request for the seller. No online payment is collected.</p>
+        <div id="cartItems" class="cart-items"></div>
+        <form id="cartForm" class="inquiry-form cart-form">
+          <label>Your name<input name="buyerName" required minlength="2" maxlength="80"></label>
+          <label>Email address<input name="buyerEmail" type="email" required maxlength="160"></label>
+          <label>Phone number (optional)<input name="buyerPhone" type="tel" maxlength="30" placeholder="+63…"></label>
+          <label>Message to seller (optional)<textarea name="buyerMessage" rows="3" maxlength="1000" placeholder="Ask about availability or arrange a handover…"></textarea></label>
+          <button class="btn btn-primary submit-btn" id="cartSubmit" type="submit">SUBMIT REQUEST ↗</button>
+          <p id="cartMessage" class="form-note" role="status"></p>
+        </form>
+      </div>
     </dialog>
     <script type="module" src="app.js"></script>
 </body>
