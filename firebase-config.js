@@ -15,6 +15,6 @@ export const currencySymbol = "VDS ";
 export const socialLinks = {
   facebook: "",
   instagram: "",
-  tiktok: "",
+  tiktok: "https://www.tiktok.com/@friki_5?is_from_webapp=1&sender_device=pc",
   youtube: ""
 };
