@@ -9,10 +9,15 @@ const money = n => `${currencySymbol}${Number(n || 0).toLocaleString("en-PH")}`;
 const MAX_IMAGE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-let currentUser = null, cars = [], inquiries = [], selectedImageFile = null, previewObjectUrl = null;
+let currentUser = null, cars = [], inquiries = [];
+const imageAngles = {
+  front: { field: "imageFront", file: null, objectUrl: null },
+  side: { field: "imageSide", file: null, objectUrl: null },
+  rear: { field: "imageRear", file: null, objectUrl: null }
+};
 
 function esc(v = "") {
-  return String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  return String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 function showError(el, msg) { el.textContent = msg; }
 function friendlyError(e) {
@@ -53,8 +58,8 @@ $("#logoutBtn").addEventListener("click", () => signOut(auth));
 $("#refreshBtn").addEventListener("click", refreshAll);
 
 async function refreshAll() {
-  try { await Promise.all([loadInventory(), loadInquiries(), loadEvents()]); }
-  catch (e) { console.error(e); alert("Could not load dashboard data. Check Firestore rules and Firebase configuration."); }
+  try { await Promise.all([loadInventory(), loadInquiries(), loadEvents(), loadPurchaseRequests()]); }
+  catch (e) { console.error(e); showError($("#loginMessage"), "Access or data error. Confirm this account is listed in Firestore → admins using its Firebase Auth UID, and check Firestore rules."); $("#dashboard").classList.add("hidden"); $("#loginPanel").classList.remove("hidden"); }
 }
 
 async function loadInventory() {
@@ -117,73 +122,101 @@ async function loadInquiries() {
   });
 }
 
+async function loadPurchaseRequests() {
+  const snap = await getDocs(query(collection(db, "purchaseRequests"), orderBy("createdAt", "desc"), limit(100)));
+  const requests = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const host = $("#purchaseRequestList");
+  host.innerHTML = requests.length ? requests.map(r => `<article class="inquiry-item">
+    <h3>${esc(r.vehicleName)} <span class="status-pill">${esc((r.status || "pending").toUpperCase())}</span></h3>
+    <small>${r.createdAt?.toDate ? r.createdAt.toDate().toLocaleString() : "Date pending"} · ${money(r.displayValue)} display value</small>
+    <p><b>Buyer:</b> ${esc(r.buyerName)} · <a href="mailto:${encodeURIComponent(r.buyerEmail)}">${esc(r.buyerEmail)}</a> ${r.buyerPhone ? `· ${esc(r.buyerPhone)}` : ""}</p>
+    <p><b>Seller:</b> ${esc(r.sellerName)} · <a href="mailto:${encodeURIComponent(r.sellerEmail)}">${esc(r.sellerEmail)}</a> ${r.sellerPhone ? `· ${esc(r.sellerPhone)}` : ""}</p>
+    ${r.buyerMessage ? `<p>${esc(r.buyerMessage)}</p>` : ""}
+    <div class="inquiry-actions"><select class="status-select" data-request-status="${r.id}">
+      <option value="pending" ${r.status === "pending" ? "selected" : ""}>PENDING</option>
+      <option value="contacted" ${r.status === "contacted" ? "selected" : ""}>CONTACTED</option>
+      <option value="completed" ${r.status === "completed" ? "selected" : ""}>COMPLETED</option>
+      <option value="cancelled" ${r.status === "cancelled" ? "selected" : ""}>CANCELLED</option>
+    </select></div></article>`).join("") : `<p class="muted">No purchase requests yet.</p>`;
+  host.querySelectorAll("[data-request-status]").forEach(select => select.addEventListener("change", async () => {
+    await updateDoc(doc(db, "purchaseRequests", select.dataset.requestStatus), { status: select.value, updatedAt: serverTimestamp() });
+    await loadPurchaseRequests();
+  }));
+}
+
 async function loadEvents() {
   const snap = await getDocs(query(collection(db, "siteEvents"), orderBy("createdAt", "desc"), limit(500)));
   $("#metricVisits").textContent = snap.docs.filter(d => d.data().type === "page_view").length;
 }
 
-// Image selection, drag-and-drop, and preview.
-const dropZone = $("#imageDropZone");
-const imageInput = $("#imageFile");
-const imagePreview = $("#imagePreview");
-const imagePrompt = $("#imageUploadPrompt");
-const imageFileName = $("#imageFileName");
-const imageUrlInput = $("#carForm").elements.image;
-
-function clearObjectPreview() {
-  if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
-  previewObjectUrl = null;
+// Three independent image uploads with previews and drag-and-drop.
+function clearAnglePreview(angle) {
+  const state = imageAngles[angle];
+  if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+  state.objectUrl = null;
+  state.file = null;
 }
-function showCurrentImage(url) {
-  clearObjectPreview();
-  selectedImageFile = null;
-  imageInput.value = "";
-  imageFileName.textContent = "";
+function setAnglePreview(angle, url, fileName = "") {
+  const cap = angle[0].toUpperCase() + angle.slice(1);
+  const preview = $(`#${angle}ImagePreview`);
+  const prompt = $(`#${angle}UploadPrompt`);
+  const name = $(`#${angle}ImageFileName`);
   if (url) {
-    imagePreview.src = url;
-    imagePreview.classList.remove("hidden");
-    imagePrompt.classList.add("hidden");
+    preview.src = url;
+    preview.classList.remove("hidden");
+    prompt.classList.add("hidden");
   } else {
-    imagePreview.removeAttribute("src");
-    imagePreview.classList.add("hidden");
-    imagePrompt.classList.remove("hidden");
+    preview.removeAttribute("src");
+    preview.classList.add("hidden");
+    prompt.classList.remove("hidden");
   }
+  name.textContent = fileName;
 }
-function chooseImage(file) {
+function chooseAngleImage(angle, file) {
   if (!file) return;
   if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
     alert("Please choose a JPG, PNG, WEBP, or GIF image.");
-    imageInput.value = "";
+    $(`#image${angle[0].toUpperCase() + angle.slice(1)}File`).value = "";
     return;
   }
   if (file.size > MAX_IMAGE_SIZE) {
-    alert("Image is too large. Please choose an image no larger than 8 MB.");
-    imageInput.value = "";
+    alert("Each image must be no larger than 8 MB.");
+    $(`#image${angle[0].toUpperCase() + angle.slice(1)}File`).value = "";
     return;
   }
-  clearObjectPreview();
-  selectedImageFile = file;
-  previewObjectUrl = URL.createObjectURL(file);
-  imagePreview.src = previewObjectUrl;
-  imagePreview.classList.remove("hidden");
-  imagePrompt.classList.add("hidden");
-  imageFileName.textContent = file.name;
+  clearAnglePreview(angle);
+  const state = imageAngles[angle];
+  state.file = file;
+  state.objectUrl = URL.createObjectURL(file);
+  setAnglePreview(angle, state.objectUrl, file.name);
 }
-dropZone.addEventListener("click", e => {
-  if (e.target !== imageInput) imageInput.click();
-});
-dropZone.addEventListener("keydown", e => {
-  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); imageInput.click(); }
-});
-imageInput.addEventListener("click", e => e.stopPropagation());
-imageInput.addEventListener("change", () => chooseImage(imageInput.files[0]));
-["dragenter", "dragover"].forEach(type => dropZone.addEventListener(type, e => {
-  e.preventDefault(); e.stopPropagation(); dropZone.classList.add("drag-over");
-}));
-["dragleave", "drop"].forEach(type => dropZone.addEventListener(type, e => {
-  e.preventDefault(); e.stopPropagation(); dropZone.classList.remove("drag-over");
-}));
-dropZone.addEventListener("drop", e => chooseImage(e.dataTransfer.files[0]));
+for (const angle of Object.keys(imageAngles)) {
+  const cap = angle[0].toUpperCase() + angle.slice(1);
+  const zone = $(`#${angle}DropZone`);
+  const input = $(`#image${cap}File`);
+  zone.addEventListener("click", e => { if (e.target !== input) input.click(); });
+  zone.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); }
+  });
+  input.addEventListener("click", e => e.stopPropagation());
+  input.addEventListener("change", () => chooseAngleImage(angle, input.files[0]));
+  ["dragenter", "dragover"].forEach(type => zone.addEventListener(type, e => {
+    e.preventDefault(); e.stopPropagation(); zone.classList.add("drag-over");
+  }));
+  ["dragleave", "drop"].forEach(type => zone.addEventListener(type, e => {
+    e.preventDefault(); e.stopPropagation(); zone.classList.remove("drag-over");
+  }));
+  zone.addEventListener("drop", e => chooseAngleImage(angle, e.dataTransfer.files[0]));
+}
+function resetAngleUploads(car = null) {
+  for (const angle of Object.keys(imageAngles)) {
+    clearAnglePreview(angle);
+    const cap = angle[0].toUpperCase() + angle.slice(1);
+    $(`#image${cap}File`).value = "";
+    const saved = car?.[imageAngles[angle].field] || (angle === "front" ? car?.image : "") || car?.image || "";
+    setAnglePreview(angle, saved);
+  }
+}
 
 async function uploadImageToCloudinary(file) {
   const { cloudName, uploadPreset } = cloudinaryConfig;
@@ -208,17 +241,15 @@ function openEditor(car) {
   f.elements.id.value = car?.id || "";
   $("#editorTitle").innerHTML = car ? "EDIT <em>BUILD.</em>" : "ADD <em>BUILD.</em>";
   if (car) {
-    for (const key of ["name", "year", "category", "style", "price", "power", "drive", "transmission", "description"]) {
+    for (const key of ["name", "year", "category", "style", "price", "power", "drive", "transmission", "description", "sellerName", "sellerEmail", "sellerPhone"]) {
       f.elements[key].value = car[key] ?? "";
     }
-    imageUrlInput.value = car.image || "";
     f.elements.active.checked = car.active !== false;
     f.elements.featured.checked = !!car.featured;
   } else {
-    imageUrlInput.value = "";
     f.elements.active.checked = true;
   }
-  showCurrentImage(imageUrlInput.value);
+  resetAngleUploads(car);
   $("#carSaveMessage").textContent = "";
   $("#carEditor").showModal();
 }
@@ -229,27 +260,42 @@ $("#cancelEditor").onclick = () => $("#carEditor").close();
 $("#carForm").addEventListener("submit", async e => {
   e.preventDefault();
   const f = e.currentTarget;
-const b = f.querySelector('.editor-actions .btn-primary');
+  const b = f.querySelector('.editor-actions .btn-primary');
   b.disabled = true;
   $("#carSaveMessage").textContent = "Saving build…";
   try {
     const data = Object.fromEntries(new FormData(f).entries());
-    let imageUrl = imageUrlInput.value.trim();
-    if (selectedImageFile) {
-      $("#carSaveMessage").textContent = "Uploading image…";
-      imageUrl = await uploadImageToCloudinary(selectedImageFile);
+    if (!data.id && Object.values(imageAngles).some(state => !state.file)) {
+      throw new Error("Please upload all three photos (front, side, and rear) for a new vehicle listing.");
+    }
+    const uploadedImages = {};
+    for (const angle of Object.keys(imageAngles)) {
+      const state = imageAngles[angle];
+      const existing = cars.find(car => car.id === data.id);
+      const oldUrl = existing?.[state.field] || (angle === "front" ? existing?.image : "") || existing?.image || "";
+      if (state.file) {
+        $("#carSaveMessage").textContent = `Uploading ${angle} photo…`;
+        uploadedImages[state.field] = await uploadImageToCloudinary(state.file);
+      } else {
+        uploadedImages[state.field] = oldUrl;
+      }
     }
     const payload = {
       name: data.name.trim(), year: data.year.trim(), category: data.category,
       style: data.style.trim(), price: Number(data.price), power: data.power.trim(),
       drive: data.drive.trim(), transmission: data.transmission.trim(),
-      image: imageUrl, description: data.description.trim(),
+      image: uploadedImages.imageFront, ...uploadedImages,
+      sellerName: (data.sellerName || "").trim(),
+      sellerEmail: (data.sellerEmail || "").trim(),
+      sellerPhone: (data.sellerPhone || "").trim(),
+      description: data.description.trim(),
       active: f.elements.active.checked, featured: f.elements.featured.checked,
       updatedAt: serverTimestamp()
     };
     if (data.id) await updateDoc(doc(db, "cars", data.id), payload);
     else await addDoc(collection(db, "cars"), { ...payload, createdAt: serverTimestamp() });
     $("#carEditor").close();
+    resetAngleUploads(null);
     await loadInventory();
   } catch (err) {
     console.error(err);
