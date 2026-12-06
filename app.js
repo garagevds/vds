@@ -256,7 +256,7 @@ $("#cartForm").addEventListener("submit", async event => {
       if (!vehicle || vehicle.active === false) throw new Error(`${item.name} is no longer available. Please refresh the listings.`);
       await addDoc(collection(db, "purchaseRequests"), {
         vehicleId: vehicle.id, vehicleName: vehicle.name, displayValue: Number(vehicle.price || 0),
-        sellerName: sellerLabel(vehicle), sellerEmail: String(vehicle.sellerEmail || ""), sellerPhone: String(vehicle.sellerPhone || ""),
+        sellerName: sellerLabel(vehicle), sellerEmail: String(vehicle.sellerEmail || ""), sellerPhone: String(vehicle.sellerPhone || ""),sellerUid: String(vehicle.ownerUid || ""),
         buyerName: data.buyerName.trim(), buyerEmail: data.buyerEmail.trim(), buyerPhone: data.buyerPhone.trim(),
         buyerMessage: data.buyerMessage.trim(), status: "pending", createdAt: serverTimestamp()
       });
