@@ -496,3 +496,6 @@ td {
   .vehicle-image-uploads { grid-template-columns: 1fr; }
   .angle-drop-zone { min-height: 125px; }
 }
+
+.global-only.hidden { display: none !important; }
+\n#globalMetrics { display: contents; }
