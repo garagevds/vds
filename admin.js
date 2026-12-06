@@ -1,6 +1,6 @@
 import { auth, db } from "./firebase.js";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { collection, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, getDocs, getDoc, addDoc, updateDoc, deleteDoc, doc, query, where, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { currencySymbol } from "./firebase-config.js";
 import { cloudinaryConfig } from "./cloudinary-config.js";
 
@@ -9,7 +9,7 @@ const money = n => `${currencySymbol}${Number(n || 0).toLocaleString("en-PH")}`;
 const MAX_IMAGE_SIZE = 8 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-let currentUser = null, cars = [], inquiries = [];
+let currentUser = null, currentAdmin = null, isSuperAdmin = false, cars = [], inquiries = [];
 const imageAngles = {
   front: { field: "imageFront", file: null, objectUrl: null },
   side: { field: "imageSide", file: null, objectUrl: null },
@@ -25,9 +25,18 @@ function friendlyError(e) {
     "auth/invalid-credential": "Email or password is incorrect.",
     "auth/too-many-requests": "Too many attempts. Try again later.",
     "auth/unauthorized-domain": "Add this website domain in Firebase Authentication → Settings → Authorized domains.",
-    "auth/network-request-failed": "Network error. Check your connection."
+    "auth/network-request-failed": "Network error. Check your connection.",
+    "permission-denied": "Firebase denied this action. Check the published Firestore rules and this account's ownership."
   };
   return map[e.code] || e.message || "Something went wrong.";
+}
+function scopedCarsQuery() {
+  return isSuperAdmin ? collection(db, "cars") : query(collection(db, "cars"), where("ownerUid", "==", currentUser.uid));
+}
+function scopedRequestsQuery() {
+  return isSuperAdmin
+    ? query(collection(db, "purchaseRequests"), orderBy("createdAt", "desc"), limit(100))
+    : query(collection(db, "purchaseRequests"), where("sellerUid", "==", currentUser.uid), orderBy("createdAt", "desc"), limit(100));
 }
 
 $("#loginForm").addEventListener("submit", async e => {
@@ -42,38 +51,39 @@ $("#loginForm").addEventListener("submit", async e => {
 
 onAuthStateChanged(auth, async user => {
   currentUser = user;
+  currentAdmin = null;
+  isSuperAdmin = false;
   if (!user) {
     $("#loginPanel").classList.remove("hidden");
     $("#dashboard").classList.add("hidden");
     $("#logoutBtn").classList.add("hidden");
     return;
   }
-
-  // Verify the signed-in account against the owner-managed UID allowlist
-  // before exposing the dashboard or attempting collection queries.
   $("#loginPanel").classList.add("hidden");
   $("#dashboard").classList.add("hidden");
   $("#logoutBtn").classList.remove("hidden");
   $("#signedInAs").textContent = `Signed in as ${user.email || user.uid}`;
   showError($("#loginMessage"), "Checking administrator access…");
-
   try {
-    const adminRef = doc(db, "admins", user.uid);
-    const adminSnap = await getDoc(adminRef);
+    const adminSnap = await getDoc(doc(db, "admins", user.uid));
     if (!adminSnap.exists() || adminSnap.data().active !== true) {
-      showError($("#loginMessage"),
-        "This account is signed in but is not an active administrator. In Firestore, create admins/{YOUR_EXACT_AUTH_UID} with Boolean active = true. Then sign out and sign in again.");
+      showError($("#loginMessage"), "This account is not an active administrator. Ask the main administrator to authorize your Firebase Authentication UID.");
       await signOut(auth);
       return;
     }
-    $("#loginPanel").classList.add("hidden");
+    currentAdmin = adminSnap.data();
+    isSuperAdmin = currentAdmin.role === "superadmin";
     $("#dashboard").classList.remove("hidden");
+    $("#scopeNotice").textContent = isSuperAdmin
+      ? "MAIN ADMINISTRATOR · You can view and manage all accounts' listings and seller requests."
+      : "PRIVATE SELLER DASHBOARD · You can only view and manage listings and buyer requests assigned to your account.";
+    $("#globalMetrics").classList.toggle("hidden", !isSuperAdmin);
+    $("#globalInquirySection").classList.toggle("hidden", !isSuperAdmin);
     showError($("#loginMessage"), "");
     await refreshAll();
   } catch (err) {
     console.error("Admin access verification failed:", err);
-    showError($("#loginMessage"),
-      `Could not verify administrator access (${err.code || "unknown error"}). Check that the published Firestore rules allow a signed-in user to read only their own admins/{uid} document, and confirm the Firebase project ID.`);
+    showError($("#loginMessage"), `Could not verify administrator access (${err.code || "unknown error"}): ${friendlyError(err)}`);
     $("#dashboard").classList.add("hidden");
     $("#loginPanel").classList.remove("hidden");
   }
@@ -83,20 +93,16 @@ $("#refreshBtn").addEventListener("click", refreshAll);
 
 async function refreshAll() {
   try {
-    await Promise.all([loadInventory(), loadInquiries(), loadEvents(), loadPurchaseRequests()]);
+    await Promise.all([loadInventory(), loadPurchaseRequests()]);
+    if (isSuperAdmin) await Promise.all([loadInquiries(), loadEvents()]);
   } catch (e) {
     console.error("Admin dashboard data load failed:", e);
-    const collectionHint = e.code === "permission-denied"
-      ? " Firebase rejected a read. Verify that the latest firestore.rules are published to the same Firebase project configured in firebase-config.js, and that this account has admins/{UID} with active=true."
-      : "";
-    showError($("#loginMessage"), `Dashboard could not load (${e.code || "unknown error"}): ${e.message || "Unknown error"}.${collectionHint}`);
-    $("#dashboard").classList.add("hidden");
-    $("#loginPanel").classList.remove("hidden");
+    showError($("#loginMessage"), `Dashboard could not load (${e.code || "unknown error"}): ${friendlyError(e)}. If a filtered query fails, publish the included firestore.rules and create the suggested Firestore index if Firebase prompts you.`);
   }
 }
 
 async function loadInventory() {
-  const snap = await getDocs(collection(db, "cars"));
+  const snap = await getDocs(scopedCarsQuery());
   cars = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   $("#metricCars").textContent = cars.filter(c => c.active !== false).length;
   $("#inventoryRows").innerHTML = cars.length ? cars.map(c => `<tr>
@@ -108,20 +114,23 @@ async function loadInventory() {
       <button data-toggle="${c.id}">${c.active === false ? "PUBLISH" : "HIDE"}</button>
       <button class="danger" data-delete="${c.id}">DELETE</button>
     </div></td></tr>`).join("") :
-    `<tr><td colspan="5">No builds yet. Select ADD BUILD to create your first listing.</td></tr>`;
-
+    `<tr><td colspan="5">No builds assigned to this account yet. Select ADD BUILD to create your first listing.</td></tr>`;
   $("#inventoryRows").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openEditor(cars.find(c => c.id === b.dataset.edit)));
   $("#inventoryRows").querySelectorAll("[data-toggle]").forEach(b => b.onclick = async () => {
-    const c = cars.find(x => x.id === b.dataset.toggle);
-    await updateDoc(doc(db, "cars", c.id), { active: c.active === false, updatedAt: serverTimestamp() });
-    await loadInventory();
+    try {
+      const c = cars.find(x => x.id === b.dataset.toggle);
+      await updateDoc(doc(db, "cars", c.id), { active: c.active === false, updatedAt: serverTimestamp() });
+      await loadInventory();
+    } catch (e) { alert(friendlyError(e)); }
   });
   $("#inventoryRows").querySelectorAll("[data-delete]").forEach(b => b.onclick = async () => {
-    const c = cars.find(x => x.id === b.dataset.delete);
-    if (confirm(`Permanently delete ${c.name}?`)) {
-      await deleteDoc(doc(db, "cars", c.id));
-      await loadInventory();
-    }
+    try {
+      const c = cars.find(x => x.id === b.dataset.delete);
+      if (confirm(`Permanently delete ${c.name}?`)) {
+        await deleteDoc(doc(db, "cars", c.id));
+        await loadInventory();
+      }
+    } catch (e) { alert(friendlyError(e)); }
   });
 }
 
@@ -134,29 +143,22 @@ async function loadInquiries() {
     <h3>${esc(i.name)} <span class="status-pill">${esc((i.status || "new").toUpperCase())}</span></h3>
     <small>${i.createdAt?.toDate ? i.createdAt.toDate().toLocaleString() : "Date pending"} • ${esc(i.interest || "General")}</small>
     <p>${esc(i.message)}</p><p><a href="mailto:${encodeURIComponent(i.email)}">${esc(i.email)}</a> • Source: ${esc(i.source || "website")}</p>
-    <div class="inquiry-actions">
-      <select class="status-select" data-status="${i.id}">
-        <option value="new" ${i.status === "new" ? "selected" : ""}>NEW</option>
-        <option value="contacted" ${i.status === "contacted" ? "selected" : ""}>CONTACTED</option>
-        <option value="closed" ${i.status === "closed" ? "selected" : ""}>CLOSED</option>
-      </select>
-      <button class="small-button" data-remove-inquiry="${i.id}">DELETE</button>
-    </div></article>`).join("") : `<p class="muted">No inquiries received yet.</p>`;
-
+    <div class="inquiry-actions"><select class="status-select" data-status="${i.id}">
+      <option value="new" ${i.status === "new" ? "selected" : ""}>NEW</option>
+      <option value="contacted" ${i.status === "contacted" ? "selected" : ""}>CONTACTED</option>
+      <option value="closed" ${i.status === "closed" ? "selected" : ""}>CLOSED</option>
+    </select><button class="small-button" data-remove-inquiry="${i.id}">DELETE</button></div></article>`).join("") : `<p class="muted">No inquiries received yet.</p>`;
   $("#inquiryList").querySelectorAll("[data-status]").forEach(s => s.onchange = async () => {
     await updateDoc(doc(db, "inquiries", s.dataset.status), { status: s.value, updatedAt: serverTimestamp() });
     await loadInquiries();
   });
   $("#inquiryList").querySelectorAll("[data-remove-inquiry]").forEach(b => b.onclick = async () => {
-    if (confirm("Delete this inquiry?")) {
-      await deleteDoc(doc(db, "inquiries", b.dataset.removeInquiry));
-      await loadInquiries();
-    }
+    if (confirm("Delete this inquiry?")) { await deleteDoc(doc(db, "inquiries", b.dataset.removeInquiry)); await loadInquiries(); }
   });
 }
 
 async function loadPurchaseRequests() {
-  const snap = await getDocs(query(collection(db, "purchaseRequests"), orderBy("createdAt", "desc"), limit(100)));
+  const snap = await getDocs(scopedRequestsQuery());
   const requests = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   const host = $("#purchaseRequestList");
   host.innerHTML = requests.length ? requests.map(r => `<article class="inquiry-item">
@@ -170,10 +172,12 @@ async function loadPurchaseRequests() {
       <option value="contacted" ${r.status === "contacted" ? "selected" : ""}>CONTACTED</option>
       <option value="completed" ${r.status === "completed" ? "selected" : ""}>COMPLETED</option>
       <option value="cancelled" ${r.status === "cancelled" ? "selected" : ""}>CANCELLED</option>
-    </select></div></article>`).join("") : `<p class="muted">No purchase requests yet.</p>`;
+    </select></div></article>`).join("") : `<p class="muted">No buyer requests for your listings yet.</p>`;
   host.querySelectorAll("[data-request-status]").forEach(select => select.addEventListener("change", async () => {
-    await updateDoc(doc(db, "purchaseRequests", select.dataset.requestStatus), { status: select.value, updatedAt: serverTimestamp() });
-    await loadPurchaseRequests();
+    try {
+      await updateDoc(doc(db, "purchaseRequests", select.dataset.requestStatus), { status: select.value, updatedAt: serverTimestamp() });
+      await loadPurchaseRequests();
+    } catch (e) { alert(friendlyError(e)); }
   }));
 }
 
@@ -186,59 +190,30 @@ async function loadEvents() {
 function clearAnglePreview(angle) {
   const state = imageAngles[angle];
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
-  state.objectUrl = null;
-  state.file = null;
+  state.objectUrl = null; state.file = null;
 }
 function setAnglePreview(angle, url, fileName = "") {
-  const cap = angle[0].toUpperCase() + angle.slice(1);
-  const preview = $(`#${angle}ImagePreview`);
-  const prompt = $(`#${angle}UploadPrompt`);
-  const name = $(`#${angle}ImageFileName`);
-  if (url) {
-    preview.src = url;
-    preview.classList.remove("hidden");
-    prompt.classList.add("hidden");
-  } else {
-    preview.removeAttribute("src");
-    preview.classList.add("hidden");
-    prompt.classList.remove("hidden");
-  }
+  const preview = $(`#${angle}ImagePreview`), prompt = $(`#${angle}UploadPrompt`), name = $(`#${angle}ImageFileName`);
+  if (url) { preview.src = url; preview.classList.remove("hidden"); prompt.classList.add("hidden"); }
+  else { preview.removeAttribute("src"); preview.classList.add("hidden"); prompt.classList.remove("hidden"); }
   name.textContent = fileName;
 }
 function chooseAngleImage(angle, file) {
   if (!file) return;
-  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-    alert("Please choose a JPG, PNG, WEBP, or GIF image.");
-    $(`#image${angle[0].toUpperCase() + angle.slice(1)}File`).value = "";
-    return;
-  }
-  if (file.size > MAX_IMAGE_SIZE) {
-    alert("Each image must be no larger than 8 MB.");
-    $(`#image${angle[0].toUpperCase() + angle.slice(1)}File`).value = "";
-    return;
-  }
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) { alert("Please choose a JPG, PNG, WEBP, or GIF image."); $(`#image${angle[0].toUpperCase() + angle.slice(1)}File`).value = ""; return; }
+  if (file.size > MAX_IMAGE_SIZE) { alert("Each image must be no larger than 8 MB."); $(`#image${angle[0].toUpperCase() + angle.slice(1)}File`).value = ""; return; }
   clearAnglePreview(angle);
-  const state = imageAngles[angle];
-  state.file = file;
-  state.objectUrl = URL.createObjectURL(file);
+  const state = imageAngles[angle]; state.file = file; state.objectUrl = URL.createObjectURL(file);
   setAnglePreview(angle, state.objectUrl, file.name);
 }
 for (const angle of Object.keys(imageAngles)) {
-  const cap = angle[0].toUpperCase() + angle.slice(1);
-  const zone = $(`#${angle}DropZone`);
-  const input = $(`#image${cap}File`);
+  const cap = angle[0].toUpperCase() + angle.slice(1), zone = $(`#${angle}DropZone`), input = $(`#image${cap}File`);
   zone.addEventListener("click", e => { if (e.target !== input) input.click(); });
-  zone.addEventListener("keydown", e => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); }
-  });
+  zone.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } });
   input.addEventListener("click", e => e.stopPropagation());
   input.addEventListener("change", () => chooseAngleImage(angle, input.files[0]));
-  ["dragenter", "dragover"].forEach(type => zone.addEventListener(type, e => {
-    e.preventDefault(); e.stopPropagation(); zone.classList.add("drag-over");
-  }));
-  ["dragleave", "drop"].forEach(type => zone.addEventListener(type, e => {
-    e.preventDefault(); e.stopPropagation(); zone.classList.remove("drag-over");
-  }));
+  ["dragenter", "dragover"].forEach(type => zone.addEventListener(type, e => { e.preventDefault(); e.stopPropagation(); zone.classList.add("drag-over"); }));
+  ["dragleave", "drop"].forEach(type => zone.addEventListener(type, e => { e.preventDefault(); e.stopPropagation(); zone.classList.remove("drag-over"); }));
   zone.addEventListener("drop", e => chooseAngleImage(angle, e.dataTransfer.files[0]));
 }
 function resetAngleUploads(car = null) {
@@ -250,41 +225,24 @@ function resetAngleUploads(car = null) {
     setAnglePreview(angle, saved);
   }
 }
-
 async function uploadImageToCloudinary(file) {
   const { cloudName, uploadPreset } = cloudinaryConfig;
-  if (!cloudName || cloudName === "YOUR_CLOUD_NAME" || !uploadPreset || uploadPreset === "YOUR_UNSIGNED_UPLOAD_PRESET") {
-    throw new Error("Set your Cloudinary Cloud Name and unsigned Upload Preset in cloudinary-config.js first.");
-  }
-  const body = new FormData();
-  body.append("file", file);
-  body.append("upload_preset", uploadPreset);
+  if (!cloudName || cloudName === "YOUR_CLOUD_NAME" || !uploadPreset || uploadPreset === "YOUR_UNSIGNED_UPLOAD_PRESET") throw new Error("Set your Cloudinary Cloud Name and unsigned Upload Preset in cloudinary-config.js first.");
+  const body = new FormData(); body.append("file", file); body.append("upload_preset", uploadPreset);
   const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`;
-  const response = await fetch(endpoint, { method: "POST", body });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error?.message || "Cloudinary upload failed. Check your Cloud Name and Upload Preset.");
+  const response = await fetch(endpoint, { method: "POST", body }), result = await response.json();
+  if (!response.ok) throw new Error(result.error?.message || "Cloudinary upload failed.");
   if (!result.secure_url) throw new Error("Cloudinary did not return an image URL.");
   return result.secure_url;
 }
-
-// Inventory editor. When editing, retain the saved image unless a replacement is selected.
 function openEditor(car) {
-  const f = $("#carForm");
-  f.reset();
-  f.elements.id.value = car?.id || "";
+  const f = $("#carForm"); f.reset(); f.elements.id.value = car?.id || "";
   $("#editorTitle").innerHTML = car ? "EDIT <em>BUILD.</em>" : "ADD <em>BUILD.</em>";
   if (car) {
-    for (const key of ["name", "year", "category", "style", "price", "power", "drive", "transmission", "description", "sellerName", "sellerEmail", "sellerPhone"]) {
-      f.elements[key].value = car[key] ?? "";
-    }
-    f.elements.active.checked = car.active !== false;
-    f.elements.featured.checked = !!car.featured;
-  } else {
-    f.elements.active.checked = true;
-  }
-  resetAngleUploads(car);
-  $("#carSaveMessage").textContent = "";
-  $("#carEditor").showModal();
+    for (const key of ["name", "year", "category", "style", "price", "power", "drive", "transmission", "description", "sellerName", "sellerEmail", "sellerPhone"]) f.elements[key].value = car[key] ?? "";
+    f.elements.active.checked = car.active !== false; f.elements.featured.checked = !!car.featured;
+  } else f.elements.active.checked = true;
+  resetAngleUploads(car); $("#carSaveMessage").textContent = ""; $("#carEditor").showModal();
 }
 $("#addCarBtn").addEventListener("click", () => openEditor(null));
 $("#editorClose").onclick = () => $("#carEditor").close();
@@ -292,48 +250,32 @@ $("#cancelEditor").onclick = () => $("#carEditor").close();
 
 $("#carForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const f = e.currentTarget;
-  const b = f.querySelector('.editor-actions .btn-primary');
-  b.disabled = true;
-  $("#carSaveMessage").textContent = "Saving build…";
+  const f = e.currentTarget, b = f.querySelector('.editor-actions .btn-primary');
+  b.disabled = true; $("#carSaveMessage").textContent = "Saving build…";
   try {
     const data = Object.fromEntries(new FormData(f).entries());
-    if (!data.id && Object.values(imageAngles).some(state => !state.file)) {
-      throw new Error("Please upload all three photos (front, side, and rear) for a new vehicle listing.");
-    }
+    if (!data.id && Object.values(imageAngles).some(state => !state.file)) throw new Error("Please upload all three photos (front, side, and rear) for a new vehicle listing.");
     const uploadedImages = {};
     for (const angle of Object.keys(imageAngles)) {
-      const state = imageAngles[angle];
-      const existing = cars.find(car => car.id === data.id);
+      const state = imageAngles[angle], existing = cars.find(car => car.id === data.id);
       const oldUrl = existing?.[state.field] || (angle === "front" ? existing?.image : "") || existing?.image || "";
-      if (state.file) {
-        $("#carSaveMessage").textContent = `Uploading ${angle} photo…`;
-        uploadedImages[state.field] = await uploadImageToCloudinary(state.file);
-      } else {
-        uploadedImages[state.field] = oldUrl;
-      }
+      if (state.file) { $("#carSaveMessage").textContent = `Uploading ${angle} photo…`; uploadedImages[state.field] = await uploadImageToCloudinary(state.file); }
+      else uploadedImages[state.field] = oldUrl;
     }
+    const oldCar = cars.find(car => car.id === data.id);
     const payload = {
-      name: data.name.trim(), year: data.year.trim(), category: data.category,
-      style: data.style.trim(), price: Number(data.price), power: data.power.trim(),
-      drive: data.drive.trim(), transmission: data.transmission.trim(),
+      name: data.name.trim(), year: data.year.trim(), category: data.category, style: data.style.trim(),
+      price: Number(data.price), power: data.power.trim(), drive: data.drive.trim(), transmission: data.transmission.trim(),
       image: uploadedImages.imageFront, ...uploadedImages,
-      sellerName: (data.sellerName || "").trim(),
-      sellerEmail: (data.sellerEmail || "").trim(),
-      sellerPhone: (data.sellerPhone || "").trim(),
-      description: data.description.trim(),
-      active: f.elements.active.checked, featured: f.elements.featured.checked,
-      updatedAt: serverTimestamp()
+      sellerName: (data.sellerName || "").trim(), sellerEmail: (data.sellerEmail || "").trim(),
+      sellerPhone: (data.sellerPhone || "").trim(), description: data.description.trim(),
+      ownerUid: oldCar?.ownerUid || currentUser.uid,
+      active: f.elements.active.checked, featured: f.elements.featured.checked, updatedAt: serverTimestamp()
     };
     if (data.id) await updateDoc(doc(db, "cars", data.id), payload);
     else await addDoc(collection(db, "cars"), { ...payload, createdAt: serverTimestamp() });
-    $("#carEditor").close();
-    resetAngleUploads(null);
-    await loadInventory();
+    $("#carEditor").close(); resetAngleUploads(null); await loadInventory();
   } catch (err) {
-    console.error(err);
-    showError($("#carSaveMessage"), friendlyError(err));
-  } finally {
-    b.disabled = false;
-  }
+    console.error(err); showError($("#carSaveMessage"), friendlyError(err));
+  } finally { b.disabled = false; }
 });
