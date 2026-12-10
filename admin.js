@@ -823,12 +823,9 @@ function resetAngleUploads(car = null) {
 async function uploadImageToCloudinary(file) {
   const { cloudName, uploadPreset } = cloudinaryConfig;
 
-  if (
-    !cloudName ||
-    cloudName === "lds9xgxy" ||
-    !uploadPreset ||
-    uploadPreset === "image_collectors"
-  ) {
+  // These are the configured Cloudinary values for this project.
+  // Only reject missing settings; do not reject valid configured values.
+  if (!cloudName?.trim() || !uploadPreset?.trim()) {
     throw new Error(
       "Set your Cloudinary Cloud Name and unsigned Upload Preset in cloudinary-config.js first."
     );
