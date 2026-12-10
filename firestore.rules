@@ -74,7 +74,8 @@ service cloud.firestore {
         && request.resource.data.message.size() <= 2000
         && request.resource.data.status == "new"
         && request.resource.data.createdAt == request.time;
-      allow read, update, delete: if isSuperAdmin();
+      allow read: if isAdmin();
+      allow update, delete: if isSuperAdmin();
     }
 
     match /siteEvents/{eventId} {
