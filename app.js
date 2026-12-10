@@ -39,6 +39,12 @@ function safeMail(value) {
   const email = String(value || "").trim();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : "";
 }
+function safeContactUrl(value, allowedHosts) {
+  try {
+    const url = new URL(String(value || "").trim());
+    return url.protocol === "https:" && allowedHosts.some(host => url.hostname === host || url.hostname.endsWith(`.${host}`)) ? url.href : "";
+  } catch { return ""; }
+}
 function imageFor(vehicle, angle) {
   const candidates = {
     front: vehicle.imageFront || vehicle.image,
@@ -366,6 +372,23 @@ $("#inquiryForm").addEventListener("submit", async event => {
 $("#cartOpen").addEventListener("click", () => { updateCartUI(); $("#cartDialog").showModal(); });
 $("#cartClose").addEventListener("click", () => $("#cartDialog").close());
 $("#cartDialog").addEventListener("click", event => { if (event.target === $("#cartDialog")) $("#cartDialog").close(); });
+function showSellerContactChoices(sellers) {
+  const container = $("#sellerContactChoices");
+  container.innerHTML = sellers.map(seller => {
+    const messenger = safeContactUrl(seller.sellerMessenger, ["m.me", "messenger.com"]);
+    const discord = safeContactUrl(seller.sellerDiscord, ["discord.gg", "discord.com"]);
+    const methods = [
+      messenger ? `<a class="btn btn-primary" href="${safeText(messenger)}" target="_blank" rel="noopener noreferrer">OPEN MESSENGER ↗</a>` : "",
+      discord ? `<a class="btn btn-outline" href="${safeText(discord)}" target="_blank" rel="noopener noreferrer">OPEN DISCORD ↗</a>` : ""
+    ].filter(Boolean).join("");
+    return `<article class="seller-contact-choice"><small>SELLER / ${safeText(seller.vehicleName)}</small><h3>${safeText(seller.sellerName)}</h3>${methods || `<p class="muted">This seller has not added a Messenger or Discord link yet. Use the seller's email or phone from the vehicle listing.</p>`}</article>`;
+  }).join("");
+  $("#sellerContactDialog").showModal();
+}
+$("#sellerContactClose").addEventListener("click", () => $("#sellerContactDialog").close());
+$("#sellerContactDone").addEventListener("click", () => $("#sellerContactDialog").close());
+$("#sellerContactDialog").addEventListener("click", event => { if (event.target === $("#sellerContactDialog")) $("#sellerContactDialog").close(); });
+
 $("#cartForm").addEventListener("submit", async event => {
   event.preventDefault();
   if (!cart.length) return;
@@ -376,6 +399,7 @@ $("#cartForm").addEventListener("submit", async event => {
   button.disabled = true; button.textContent = "SUBMITTING…";
   try {
     const currentById = new Map(vehicles.map(v => [v.id, v]));
+    const sellersToContact = [];
     for (const item of cart) {
       const vehicle = currentById.get(item.id);
       if (!vehicle || vehicle.active === false) throw new Error(`${item.name} is no longer available. Please refresh the listings.`);
@@ -386,12 +410,13 @@ $("#cartForm").addEventListener("submit", async event => {
         buyerName: data.buyerName.trim(), buyerEmail: data.buyerEmail.trim(), buyerPhone: data.buyerPhone.trim(),
         buyerMessage: data.buyerMessage.trim(), status: "pending", createdAt: serverTimestamp()
       });
+      sellersToContact.push({ vehicleName: vehicle.name, sellerName: sellerLabel(vehicle), sellerMessenger: vehicle.sellerMessenger || "", sellerDiscord: vehicle.sellerDiscord || "" });
     }
-    cart = []; saveCart(); updateCartUI(); form.reset();
-    status.textContent = "Purchase request submitted as PENDING. The seller will be notified if email/SMS notifications are configured. No payment was made.";
+    cart = []; saveCart(); updateCartUI(); form.reset(); $("#cartDialog").close();
+    showSellerContactChoices(sellersToContact);
   } catch (error) {
     console.error(error); status.textContent = error.message || "Could not submit the request. Please try again.";
-  } finally { button.disabled = !cart.length; button.textContent = "SUBMIT REQUEST ↗"; }
+  } finally { button.disabled = !cart.length; button.textContent = "SUBMIT FORM ↗"; }
 });
 updateCartUI();
 recordEvent("page_view");
