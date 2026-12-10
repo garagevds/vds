@@ -498,4 +498,5 @@ td {
 }
 
 .global-only.hidden { display: none !important; }
-\n#globalMetrics { display: contents; }
+\n#globalMetrics { display: contents; }\n
+.inquiry-metrics { display: contents; }
