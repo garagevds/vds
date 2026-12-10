@@ -534,56 +534,12 @@ td {
     grid-template-columns: 1fr;
   }
 }
-/* Horizontal dashboard statistics */
-.metric-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    width: 100%;
-    align-items: stretch;
-}
 
-/* Superadmin gets an additional statistics card */
-.metric-grid.superadmin-layout {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-/* Let the visits wrapper participate in the grid */
-#globalMetrics {
-    display: contents;
-}
-
-.metric-grid .metric {
-    min-height: 120px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 24px;
-}
-
-.metric-grid .metric small {
-    margin-bottom: 12px;
-    letter-spacing: 1.5px;
-}
-
-.metric-grid .metric strong {
-    font-size: 36px;
-}
-
-/* Responsive layout */
-@media (max-width: 800px) {
-    .metric-grid,
-    .metric-grid.superadmin-layout {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 500px) {
-    .metric-grid,
-    .metric-grid.superadmin-layout {
-        grid-template-columns: 1fr;
-    }
-}
+.inquiry-photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; max-width: 520px; }
+.inquiry-photo-grid a { display: block; border: 1px solid #353a42; overflow: hidden; background: #111418; }
+.inquiry-photo-grid img { display: block; width: 100%; height: 100px; object-fit: cover; transition: transform .25s ease; }
+.inquiry-photo-grid a:hover img { transform: scale(1.04); }
+@media (max-width: 560px) { .inquiry-photo-grid img { height: 76px; } }
 
 /* Builder portal and directory */
 .builder-admin-card { margin: 18px 0; }
