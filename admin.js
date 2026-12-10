@@ -76,9 +76,9 @@ onAuthStateChanged(auth, async user => {
     $("#dashboard").classList.remove("hidden");
     $("#scopeNotice").textContent = isSuperAdmin
       ? "MAIN ADMINISTRATOR · You can view and manage all accounts' listings and seller requests."
-      : "PRIVATE SELLER DASHBOARD · You can only view and manage listings and buyer requests assigned to your account.";
+      : "ADMIN DASHBOARD · Your listings and buyer requests remain private. You can also view the shared community inquiry inbox.";
     $("#globalMetrics").classList.toggle("hidden", !isSuperAdmin);
-    $("#globalInquirySection").classList.toggle("hidden", !isSuperAdmin);
+    $("#globalInquirySection").classList.remove("hidden");
     showError($("#loginMessage"), "");
     await refreshAll();
   } catch (err) {
@@ -93,8 +93,8 @@ $("#refreshBtn").addEventListener("click", refreshAll);
 
 async function refreshAll() {
   try {
-    await Promise.all([loadInventory(), loadPurchaseRequests()]);
-    if (isSuperAdmin) await Promise.all([loadInquiries(), loadEvents()]);
+    await Promise.all([loadInventory(), loadPurchaseRequests(), loadInquiries()]);
+    if (isSuperAdmin) await loadEvents();
   } catch (e) {
     console.error("Admin dashboard data load failed:", e);
     showError($("#loginMessage"), `Dashboard could not load (${e.code || "unknown error"}): ${friendlyError(e)}. If a filtered query fails, publish the included firestore.rules and create the suggested Firestore index if Firebase prompts you.`);
@@ -143,11 +143,11 @@ async function loadInquiries() {
     <h3>${esc(i.name)} <span class="status-pill">${esc((i.status || "new").toUpperCase())}</span></h3>
     <small>${i.createdAt?.toDate ? i.createdAt.toDate().toLocaleString() : "Date pending"} • ${esc(i.interest || "General")}</small>
     <p>${esc(i.message)}</p><p><a href="mailto:${encodeURIComponent(i.email)}">${esc(i.email)}</a> • Source: ${esc(i.source || "website")}</p>
-    <div class="inquiry-actions"><select class="status-select" data-status="${i.id}">
+    ${isSuperAdmin ? `<div class="inquiry-actions"><select class="status-select" data-status="${i.id}">
       <option value="new" ${i.status === "new" ? "selected" : ""}>NEW</option>
       <option value="contacted" ${i.status === "contacted" ? "selected" : ""}>CONTACTED</option>
       <option value="closed" ${i.status === "closed" ? "selected" : ""}>CLOSED</option>
-    </select><button class="small-button" data-remove-inquiry="${i.id}">DELETE</button></div></article>`).join("") : `<p class="muted">No inquiries received yet.</p>`;
+    </select><button class="small-button" data-remove-inquiry="${i.id}">DELETE</button></div>` : `<p class="muted tiny">View only · Contact the main administrator for status changes.</p>`}</article>`).join("") : `<p class="muted">No inquiries received yet.</p>`;
   $("#inquiryList").querySelectorAll("[data-status]").forEach(s => s.onchange = async () => {
     await updateDoc(doc(db, "inquiries", s.dataset.status), { status: s.value, updatedAt: serverTimestamp() });
     await loadInquiries();
