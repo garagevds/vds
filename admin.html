@@ -109,6 +109,7 @@
         not Meta/TikTok ad impressions, reach, or CPM. Connect each platform's official analytics for paid campaign
         reporting.</div>
     </section>
+
   </main>
   <dialog id="carEditor" class="editor-dialog">
     <form id="carForm" class="editor-form">
@@ -122,18 +123,17 @@
         <label>Vehicle name<input name="name" required maxlength="90"></label>
         <label>Seller / owner name<input name="sellerName" required maxlength="80"
             placeholder="Player name / seller"></label>
-        <label>Seller email<input name="sellerEmail" type="email" required maxlength="160"
-            placeholder="seller@example.com"></label>
-        <label>Seller phone (optional)<input name="sellerPhone" type="tel" maxlength="30"
-            placeholder="+63…"></label><label>Year / model<input name="year" maxlength="30"
-            placeholder="e.g. 2020"></label><label>Category<select name="category" required>
+        <label>Seller Messenger link (optional)<input name="sellerMessenger" type="url" maxlength="300"
+            placeholder="https://m.me/yourpage"></label>
+        <label>Seller Discord link (optional)<input name="sellerDiscord" type="url" maxlength="300"
+            placeholder="https://discord.gg/yourinvite"></label>
+        <label>Year / model<input name="year" maxlength="30" placeholder="e.g. 2020"></label><label>Category<select
+            name="category" required>
             <option>JDM</option>
             <option>SUPERCAR</option>
             <option>MUSCLE</option>
             <option>DRIFT</option>
             <option>EURO</option>
-            <option>DRAG</option>
-            <option>CLEAN BUILD</option>
           </select></label><label>Style<input name="style" required maxlength="50"
             placeholder="e.g. Drift Spec"></label><label>Display value<input name="price" type="number" min="0" step="1"
             required></label><label>Power / setup<input name="power" maxlength="60"
