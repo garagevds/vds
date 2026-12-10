@@ -294,7 +294,7 @@ builderPhotoFields.forEach(field => {
 
 async function uploadContactImage(file) {
   const { cloudName, uploadPreset } = cloudinaryConfig;
-  if (!cloudName || cloudName === "YOUR_CLOUD_NAME" || !uploadPreset || uploadPreset === "YOUR_UNSIGNED_UPLOAD_PRESET") {
+  if (!cloudName || cloudName === "lds9xgxy" || !uploadPreset || uploadPreset === "image_collectors") {
     throw new Error("Image uploads are not configured. Please contact the website administrator.");
   }
   const body = new FormData();
