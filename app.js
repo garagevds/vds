@@ -3,10 +3,12 @@ import {
   collection, getDocs, query, where, addDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { publicContactEmail, currencySymbol, socialLinks } from "./firebase-config.js";
+import { cloudinaryConfig } from "./cloudinary-config.js";
 
 const $ = selector => document.querySelector(selector);
 const money = value => `${currencySymbol}${Number(value || 0).toLocaleString("en-PH")}`;
 let vehicles = [];
+let availableBuilders = [];
 let cart = JSON.parse(localStorage.getItem("vdsCart") || "[]");
 const saveCart = () => localStorage.setItem("vdsCart", JSON.stringify(cart));
 function updateCartUI() {
@@ -209,29 +211,152 @@ $("#socialLinks").innerHTML = Object.entries(socialLinks)
   .map(([key, url]) => `<a href="${safeText(url)}" target="_blank" rel="noopener noreferrer">${socialNames[key]} ↗</a>`)
   .join("");
 
+const builderPhotoFields = [
+  { id: "builderImageFront", preview: "builderFrontPreview", label: "front" },
+  { id: "builderImageSide", preview: "builderSidePreview", label: "side" },
+  { id: "builderImageRear", preview: "builderRearPreview", label: "rear" }
+];
+const MAX_CONTACT_IMAGE_SIZE = 8 * 1024 * 1024;
+const CONTACT_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+async function loadAvailableBuilders() {
+  const select = $("#assignedBuilderUid");
+  if (!select) return;
+  select.innerHTML = '<option value="">Loading available builders…</option>';
+  try {
+    const snap = await getDocs(query(collection(db, "builders"), where("visibility", "==", "public")));
+    availableBuilders = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
+      .filter(b => b.active === true && b.available === true && b.role === "builder")
+      .sort((a, b) => String(a.displayName || "Builder").localeCompare(String(b.displayName || "Builder")));
+    select.innerHTML = '<option value="">Select a builder</option>' + availableBuilders.map(b =>
+      `<option value="${safeText(b.uid)}">${safeText(b.displayName || "VDS Builder")}</option>`
+    ).join("");
+    $("#builderAvailabilityNote").textContent = availableBuilders.length
+      ? `${availableBuilders.length} builder(s) currently available. Choose who should receive your submission.`
+      : "No builders are available right now. Please check again later or choose Admin Contact.";
+    select.disabled = availableBuilders.length === 0;
+  } catch (error) {
+    console.error("Could not load available builders:", error);
+    select.innerHTML = '<option value="">Builder list unavailable</option>';
+    select.disabled = true;
+    $("#builderAvailabilityNote").textContent = "Builder availability could not be loaded. Please try again later.";
+  }
+}
+
+function updateContactMode() {
+  const isBuilder = $("#contactType").value === "builder";
+  $("#builderUploadFields").classList.toggle("hidden", !isBuilder);
+  $("#contactModeLabel").textContent = isBuilder ? "BUILDER CONTACT" : "ADMIN CONTACT";
+  $("#interestField").classList.toggle("hidden", isBuilder);
+  $("#interestSelect").required = !isBuilder;
+  builderPhotoFields.forEach(field => {
+    const input = $("#" + field.id);
+    input.required = isBuilder;
+  });
+  $("#assignedBuilderUid").required = isBuilder;
+  if (isBuilder) loadAvailableBuilders();
+}
+
+function resetBuilderPhotoPreviews() {
+  builderPhotoFields.forEach(field => {
+    const input = $("#" + field.id);
+    const preview = $("#" + field.preview);
+    if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+    delete preview.dataset.objectUrl;
+    preview.textContent = `＋ ADD ${field.label.toUpperCase()} PHOTO`;
+    input.value = "";
+  });
+}
+
+builderPhotoFields.forEach(field => {
+  const input = $("#" + field.id);
+  input.addEventListener("change", () => {
+    const file = input.files?.[0];
+    const preview = $("#" + field.preview);
+    if (!file) return;
+    if (!CONTACT_IMAGE_TYPES.includes(file.type) || file.size > MAX_CONTACT_IMAGE_SIZE) {
+      input.value = "";
+      preview.textContent = "Invalid file · choose an image up to 8 MB";
+      return;
+    }
+    if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+    const url = URL.createObjectURL(file);
+    preview.dataset.objectUrl = url;
+    preview.innerHTML = `<img src="${url}" alt="${field.label} photo preview"><span>${safeText(file.name)}</span>`;
+  });
+});
+
+async function uploadContactImage(file) {
+  const { cloudName, uploadPreset } = cloudinaryConfig;
+  if (!cloudName || cloudName === "YOUR_CLOUD_NAME" || !uploadPreset || uploadPreset === "YOUR_UNSIGNED_UPLOAD_PRESET") {
+    throw new Error("Image uploads are not configured. Please contact the website administrator.");
+  }
+  const body = new FormData();
+  body.append("file", file);
+  body.append("upload_preset", uploadPreset);
+  body.append("folder", "vds-builder-submissions");
+  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`;
+  const response = await fetch(endpoint, { method: "POST", body });
+  const result = await response.json();
+  if (!response.ok || !result.secure_url) throw new Error(result.error?.message || "A build photo could not be uploaded.");
+  return result.secure_url;
+}
+
+$("#contactType").addEventListener("change", updateContactMode);
+updateContactMode();
+
 $("#inquiryForm").addEventListener("submit", async event => {
   event.preventDefault();
   const form = event.currentTarget;
   if (!form.reportValidity()) return;
   const data = Object.fromEntries(new FormData(form).entries());
+  const isBuilder = data.contactType === "builder";
+  const files = builderPhotoFields.map(field => $("#" + field.id).files?.[0]).filter(Boolean);
+  if (isBuilder && files.length !== 3) {
+    $("#formMessage").textContent = "Please attach all three build photos: front, side and rear.";
+    return;
+  }
   const button = form.querySelector('button[type="submit"]');
   const status = $("#formMessage");
   button.disabled = true;
-  button.textContent = "SENDING…";
   try {
+    let images = [];
+    if (isBuilder) {
+      button.textContent = "UPLOADING PHOTOS…";
+      for (const field of builderPhotoFields) {
+        const file = $("#" + field.id).files[0];
+        if (!CONTACT_IMAGE_TYPES.includes(file.type) || file.size > MAX_CONTACT_IMAGE_SIZE) {
+          throw new Error(`The ${field.label} photo must be JPG, PNG, WEBP or GIF and no larger than 8 MB.`);
+        }
+        images.push(await uploadContactImage(file));
+      }
+    }
+    button.textContent = "SENDING…";
+    const interest = isBuilder ? "Builder contact / build submission" : data.interest;
+    const selectedBuilder = isBuilder ? availableBuilders.find(b => b.uid === data.assignedBuilderUid) : null;
+    if (isBuilder && (!selectedBuilder || selectedBuilder.active !== true || selectedBuilder.available !== true)) {
+      throw new Error("That builder is no longer available. Refresh the builder list and choose another builder.");
+    }
     await addDoc(collection(db, "inquiries"), {
-      name: data.name.trim(), email: data.email.trim(), interest: data.interest,
-      message: data.message.trim(),
-      status: "new",
+      name: data.name.trim(), email: data.email.trim(), interest,
+      contactType: isBuilder ? "builder" : "admin",
+      assignedBuilderUid: selectedBuilder?.uid || null,
+      assignedBuilderName: selectedBuilder?.displayName || null,
+      images,
+      message: data.message.trim(), status: "new",
       source: new URLSearchParams(location.search).get("utm_source") || "website",
       createdAt: serverTimestamp()
     });
-    await recordEvent("inquiry_submitted", { interest: data.interest });
-    status.textContent = "Thanks! Your message has been sent to the VDS admin inbox.";
+    await recordEvent("inquiry_submitted", { interest });
+    status.textContent = isBuilder
+      ? `Your build submission and three photos were sent to ${selectedBuilder.displayName || "your selected builder"}.`
+      : "Thanks! Your message has been sent to the VDS admin inbox.";
     form.reset();
+    resetBuilderPhotoPreviews();
+    updateContactMode();
   } catch (error) {
-    console.error(error);
-    status.textContent = `We couldn't submit your message. Please email ${publicContactEmail} directly.`;
+    console.error("Contact form submission failed:", error);
+    status.textContent = error.message || `We couldn't submit your message. Please email ${publicContactEmail} directly.`;
   } finally {
     button.disabled = false;
     button.innerHTML = 'SEND MESSAGE <b>↗</b>';
