@@ -825,9 +825,9 @@ async function uploadImageToCloudinary(file) {
 
   if (
     !cloudName ||
-    cloudName === "YOUR_CLOUD_NAME" ||
+    cloudName === "lds9xgxy" ||
     !uploadPreset ||
-    uploadPreset === "YOUR_UNSIGNED_UPLOAD_PRESET"
+    uploadPreset === "image_collectors"
   ) {
     throw new Error(
       "Set your Cloudinary Cloud Name and unsigned Upload Preset in cloudinary-config.js first."
