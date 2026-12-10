@@ -1291,3 +1291,18 @@ html { scroll-behavior: smooth; }
 .cart-form label{display:grid;gap:7px}
 .cart-form input,.cart-form textarea{width:100%}
 .cart-form button:disabled{opacity:.45;cursor:not-allowed}
+
+
+/* Contact destination selector and three-photo builder submission */
+.builder-upload-fields { margin: 4px 0 18px; padding: 16px; border: 1px solid #353a42; background: #111418; }
+.builder-upload-heading { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.builder-upload-heading strong { color: #e5e8ed; font-size: 10px; letter-spacing: 1.5px; }
+.builder-upload-heading span { color: #9299a3; font-size: 10px; line-height: 1.6; }
+.builder-photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.inquiry-form .builder-photo-card { display: flex; flex-direction: column; gap: 9px; margin: 0; color: #cbd0d7; font-size: 8px; letter-spacing: 1.2px; cursor: pointer; }
+.builder-photo-card input { width: 100%; padding: 9px; font-size: 9px; }
+.builder-photo-preview { min-height: 94px; border: 1px dashed #59616d; background: #171a1f; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px; padding: 8px; color: #9da5b0; text-align: center; overflow: hidden; }
+.builder-photo-preview img { width: 100%; height: 90px; object-fit: cover; }
+.builder-photo-preview span { max-width: 100%; overflow-wrap: anywhere; font-size: 8px; color: #cbd0d7; }
+.builder-photo-card:focus-within .builder-photo-preview { border-color: #d0d5dc; }
+@media (max-width: 560px) { .builder-photo-grid { grid-template-columns: 1fr; } .builder-photo-preview { min-height: 75px; } }
