@@ -270,7 +270,7 @@ function openEditor(car) {
   const f = $("#carForm"); f.reset(); f.elements.id.value = car?.id || "";
   $("#editorTitle").innerHTML = car ? "EDIT <em>BUILD.</em>" : "ADD <em>BUILD.</em>";
   if (car) {
-    for (const key of ["name", "year", "category", "style", "price", "power", "drive", "transmission", "description", "sellerName", "sellerEmail", "sellerPhone"]) f.elements[key].value = car[key] ?? "";
+    for (const key of ["name", "year", "category", "style", "price", "power", "drive", "transmission", "description", "sellerName", "sellerEmail", "sellerPhone", "sellerMessenger", "sellerDiscord"]) f.elements[key].value = car[key] ?? "";
     f.elements.active.checked = car.active !== false; f.elements.featured.checked = !!car.featured;
   } else f.elements.active.checked = true;
   resetAngleUploads(car); $("#carSaveMessage").textContent = ""; $("#carEditor").showModal();
@@ -299,7 +299,9 @@ $("#carForm").addEventListener("submit", async e => {
       price: Number(data.price), power: data.power.trim(), drive: data.drive.trim(), transmission: data.transmission.trim(),
       image: uploadedImages.imageFront, ...uploadedImages,
       sellerName: (data.sellerName || "").trim(), sellerEmail: (data.sellerEmail || "").trim(),
-      sellerPhone: (data.sellerPhone || "").trim(), description: data.description.trim(),
+      sellerPhone: (data.sellerPhone || "").trim(),
+      sellerMessenger: (data.sellerMessenger || "").trim(), sellerDiscord: (data.sellerDiscord || "").trim(),
+      description: data.description.trim(),
       ownerUid: oldCar?.ownerUid || currentUser.uid,
       active: f.elements.active.checked, featured: f.elements.featured.checked, updatedAt: serverTimestamp()
     };
