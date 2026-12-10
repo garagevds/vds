@@ -584,3 +584,11 @@ td {
         grid-template-columns: 1fr;
     }
 }
+
+/* Builder portal and directory */
+.builder-admin-card { margin: 18px 0; }
+.builder-admin-help { padding: 0 18px 18px; color: #85868a; font-size: 10px; line-height: 1.7; }
+.builder-availability-control { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.builder-availability-control span { color: var(--accent); font-size: 9px; letter-spacing: 1px; }
+.builder-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 25px; }
+@media (max-width: 700px) { .builder-metrics { grid-template-columns: 1fr; } .admin-title { align-items: flex-start; gap: 18px; flex-direction: column; } }
