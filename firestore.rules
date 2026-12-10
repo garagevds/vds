@@ -13,16 +13,37 @@ service cloud.firestore {
       return isAdmin()
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == "superadmin";
     }
+    function builderDocExists() {
+      return signedIn() && exists(/databases/$(database)/documents/builders/$(request.auth.uid));
+    }
+    function isBuilder() {
+      return builderDocExists()
+        && get(/databases/$(database)/documents/builders/$(request.auth.uid)).data.active == true
+        && get(/databases/$(database)/documents/builders/$(request.auth.uid)).data.role == "builder";
+    }
 
     match /admins/{adminUid} {
       allow read: if signedIn() && request.auth.uid == adminUid;
       allow write: if false;
     }
 
+    // Builder accounts are provisioned by the superadmin in Firebase Console.
+    // Public visitors can only query profiles explicitly marked public/available.
+    match /builders/{builderUid} {
+      allow get: if (signedIn() && request.auth.uid == builderUid) || isSuperAdmin() || resource.data.visibility == "public";
+      allow list: if isSuperAdmin() || resource.data.visibility == "public";
+      allow create, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin() || (isBuilder()
+        && request.auth.uid == builderUid
+        && resource.data.active == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["available", "visibility", "updatedAt"])
+        && ((request.resource.data.available == true && request.resource.data.visibility == "public")
+          || (request.resource.data.available == false && request.resource.data.visibility == "private")));
+    }
+
     match /cars/{carId} {
       allow read: if (resource.data.active == true) || (isAdmin() && resource.data.ownerUid == request.auth.uid) || isSuperAdmin();
-      allow create: if isAdmin()
-        && request.resource.data.ownerUid == request.auth.uid;
+      allow create: if isAdmin() && request.resource.data.ownerUid == request.auth.uid;
       allow update: if isAdmin()
         && ((resource.data.ownerUid == request.auth.uid && request.resource.data.ownerUid == resource.data.ownerUid) || isSuperAdmin());
       allow delete: if isAdmin() && (resource.data.ownerUid == request.auth.uid || isSuperAdmin());
@@ -61,7 +82,8 @@ service cloud.firestore {
 
     match /inquiries/{inquiryId} {
       allow create: if request.resource.data.keys().hasOnly([
-          "name", "email", "interest", "message", "status", "source", "createdAt"
+          "name", "email", "interest", "contactType", "assignedBuilderUid", "assignedBuilderName",
+          "images", "message", "status", "source", "createdAt"
         ])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2
@@ -69,13 +91,34 @@ service cloud.firestore {
         && request.resource.data.email is string
         && request.resource.data.email.size() <= 160
         && request.resource.data.interest is string
+        && request.resource.data.contactType in ["admin", "builder"]
+        && request.resource.data.images is list
+        && ((request.resource.data.contactType == "admin"
+              && request.resource.data.images.size() == 0
+              && request.resource.data.assignedBuilderUid == null
+              && request.resource.data.assignedBuilderName == null)
+          || (request.resource.data.contactType == "builder"
+              && request.resource.data.images.size() == 3
+              && request.resource.data.assignedBuilderUid is string
+              && request.resource.data.assignedBuilderName is string
+              && exists(/databases/$(database)/documents/builders/$(request.resource.data.assignedBuilderUid))
+              && get(/databases/$(database)/documents/builders/$(request.resource.data.assignedBuilderUid)).data.active == true
+              && get(/databases/$(database)/documents/builders/$(request.resource.data.assignedBuilderUid)).data.available == true
+              && get(/databases/$(database)/documents/builders/$(request.resource.data.assignedBuilderUid)).data.visibility == "public"
+              && request.resource.data.images[0] is string && request.resource.data.images[0].size() <= 2000 && request.resource.data.images[0].matches('https://res[.]cloudinary[.]com/.*')
+              && request.resource.data.images[1] is string && request.resource.data.images[1].size() <= 2000 && request.resource.data.images[1].matches('https://res[.]cloudinary[.]com/.*')
+              && request.resource.data.images[2] is string && request.resource.data.images[2].size() <= 2000 && request.resource.data.images[2].matches('https://res[.]cloudinary[.]com/.*')))
         && request.resource.data.message is string
         && request.resource.data.message.size() >= 10
         && request.resource.data.message.size() <= 2000
         && request.resource.data.status == "new"
         && request.resource.data.createdAt == request.time;
-      allow read: if isAdmin();
-      allow update, delete: if isSuperAdmin();
+      allow read: if isAdmin() || (isBuilder() && resource.data.assignedBuilderUid == request.auth.uid);
+      allow update: if isSuperAdmin() || (isBuilder()
+        && resource.data.assignedBuilderUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt"])
+        && request.resource.data.status in ["new", "contacted", "closed"]);
+      allow delete: if isSuperAdmin();
     }
 
     match /siteEvents/{eventId} {
