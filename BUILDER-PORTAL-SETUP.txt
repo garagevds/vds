@@ -1,0 +1,59 @@
+VDS GARAGE — BUILDER ROLE & PRIVATE PORTAL SETUP
+
+WHAT THIS ADDS
+- A separate builder sign-in page: builder.html
+- A private dashboard: builder.js
+- Firestore collection: builders/{firebaseAuthUid}
+- Public Builder Contact dropdown shows only active, available builders.
+- A builder sees only inquiries whose assignedBuilderUid equals their own UID.
+- Superadmin can see the builder directory and all inquiries.
+- Builders can mark assigned inquiries NEW, CONTACTED, or CLOSED and toggle availability.
+- Admin contact messages remain in the shared admin inbox; they are not shown to builders.
+
+CREATE A BUILDER ACCOUNT (repeat for each builder)
+1. Firebase Console → Authentication → Users → Add user.
+2. Create the builder's email/password account. Give the credentials to that builder securely.
+3. Copy the user's UID from Authentication → Users.
+4. Firestore Database → Data → Start collection: builders.
+5. Document ID must be exactly the copied Firebase Authentication UID.
+6. Add these fields (types matter):
+   displayName  string   e.g. DriftKing
+   email        string   builder@example.com
+   role         string   builder
+   active       boolean  true
+   available    boolean  false
+   visibility   string   private
+   createdAt    timestamp (optional; use server time if added from app)
+7. Repeat for every builder. Do not use email as the document ID; use the Auth UID.
+8. Builder signs in at https://YOUR-DOMAIN/builder.html and chooses SET AVAILABLE.
+9. Only then will their name appear in the public Builder Contact selector.
+
+FIRESTORE RULES
+Publish the included firestore.rules in Firebase Console → Firestore Database → Rules.
+The rules keep builder inquiries private by assignedBuilderUid. Do not leave the old rules published.
+
+BUILDER CONTACT FORM
+- Visitor selects Builder Contact and an available builder.
+- Visitor provides name, email, exactly three images (front/side/rear), and message.
+- The inquiry is written with assignedBuilderUid and assignedBuilderName.
+- Firestore validates that the selected builder is active and available when submitted.
+- If a builder becomes unavailable after the visitor loaded the page, Firestore rejects the stale submission.
+
+ADMINISTRATION
+- Superadmin document remains admins/{uid} with active=true and role=superadmin.
+- Builder document is separate: builders/{uid} with active=true and role=builder.
+- Do not add builder users to admins unless they should also have admin privileges.
+- Superadmin creates/deactivates builder profiles in Firestore Console. Deactivate by setting active=false, available=false, visibility=private.
+- Builders can toggle their own availability only; they cannot change their role, email, name, or active status.
+
+DEPLOY
+1. Upload all included website files to GitHub Pages, including builder.html and builder.js.
+2. Publish firestore.rules in the correct Firebase project.
+3. Keep Cloudinary configured in cloudinary-config.js for the three photo uploads.
+4. Test with one builder account and one visitor account before announcing the feature.
+
+NOTES
+- Builder inquiry list uses a single equality query on assignedBuilderUid; no composite index should be required for that query.
+- Existing admin and purchase-request index requirements remain unchanged.
+- The public builder list exposes only profiles marked visibility=public. Keep sensitive private contact details out of public builder documents.
+- This setup does not send email/SMS notifications; it provides the live website dashboard inbox.

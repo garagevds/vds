@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><title>VDS Garage — Builder Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin-body builder-body">
+  <header class="site-header admin-header"><a class="brand" href="index.html"><img class="brand-logo" src="vds_logo.webp" alt="Vanta Drive Society crest"><span>VANTA<span class="brand-light"> DRIVE SOCIETY</span><small>BUILDER PORTAL</small></span></a>
+    <div class="admin-head-right"><a href="index.html">VIEW WEBSITE ↗</a><button id="builderLogout" class="btn btn-outline hidden">SIGN OUT</button></div>
+  </header>
+  <main class="admin-main">
+    <section id="builderLoginPanel" class="login-panel"><p class="eyebrow">VDS / BUILDER ACCESS</p><h1>BUILDER <em>LOGIN.</em></h1>
+      <p class="muted">Sign in with the account registered by the VDS superadmin.</p>
+      <form id="builderLoginForm" class="inquiry-form"><label>Email address<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="btn btn-primary submit-btn">SIGN IN ↗</button><p id="builderLoginMessage" class="form-note" role="status"></p></form>
+    </section>
+    <section id="builderDashboard" class="hidden">
+      <div class="admin-title"><div><p class="eyebrow">VDS / BUILDER CONTROL ROOM</p><h1>BUILDER <em>DASHBOARD.</em></h1><p class="muted" id="builderSignedIn"></p><p class="form-note">Only submissions addressed to your builder profile appear here.</p></div>
+        <div class="builder-availability-control"><span id="availabilityLabel">UNAVAILABLE</span><button id="availabilityToggle" class="btn btn-primary" type="button">SET AVAILABLE</button></div>
+      </div>
+      <div class="metric-grid builder-metrics"><article class="metric"><small>TOTAL ASSIGNED INQUIRIES</small><strong id="builderMetricTotal">0</strong></article><article class="metric"><small>NEW INQUIRIES</small><strong id="builderMetricNew">0</strong></article><article class="metric"><small>AVAILABLE STATUS</small><strong id="builderMetricAvailability">OFF</strong></article></div>
+      <section class="admin-card"><div class="admin-card-head"><h2>MY BUILDER INQUIRIES</h2><button class="small-button" id="builderRefresh">REFRESH ↻</button></div><div id="builderInquiryList" class="inquiry-list">Loading inquiries…</div></section>
+    </section>
+  </main>
+  <script type="module" src="builder.js"></script>
+</body></html>

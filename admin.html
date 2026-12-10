@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>VDS Garage — Admin Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+
+<body class="admin-body">
+  <header class="site-header admin-header"><a class="brand" href="index.html"><img class="brand-logo"
+        src="vds_logo.webp" alt="Vanta Drive Society crest"><span>VANTA<span class="brand-light"> DRIVE
+          SOCIETY</span><small>ADMIN CONSOLE</small></span></a>
+    <div class="admin-head-right"><a href="index.html">VIEW WEBSITE ↗</a><button id="logoutBtn"
+        class="btn btn-outline hidden">SIGN OUT</button></div>
+  </header>
+  <main class="admin-main">
+    <section id="loginPanel" class="login-panel">
+      <p class="eyebrow">VDS / PRIVATE ACCESS</p>
+      <h1>ADMIN <em>LOGIN.</em></h1>
+      <p class="muted">Only accounts added to the Firestore admins allowlist can access this dashboard. Each
+        administrator is authorized individually.</p>
+      <form id="loginForm" class="inquiry-form"><label>Email address<input name="email" type="email" required
+            autocomplete="username"></label><label>Password<input name="password" type="password" required
+            autocomplete="current-password"></label><button class="btn btn-primary submit-btn">SIGN IN ↗</button>
+        <p id="loginMessage" class="form-note" role="status"></p>
+      </form>
+    </section>
+    <section id="dashboard" class="hidden">
+      <div class="admin-title">
+        <div>
+          <p class="eyebrow">VDS / CONTROL ROOM</p>
+          <h1>SOCIETY <em>OVERVIEW.</em></h1>
+          <p class="muted" id="signedInAs"></p>
+          <p class="form-note" id="scopeNotice"></p>
+        </div><button class="btn btn-primary" id="addCarBtn">+ ADD BUILD</button>
+      </div>
+      <div class="metric-grid" id="metricGrid">
+
+        <article class="metric">
+          <small>ACTIVE BUILDS</small>
+          <strong id="metricCars">—</strong>
+        </article>
+
+        <article class="metric">
+          <small>TOTAL INQUIRIES</small>
+          <strong id="metricInquiries">—</strong>
+        </article>
+
+        <article class="metric">
+          <small>NEW INQUIRIES</small>
+          <strong id="metricNew">—</strong>
+        </article>
+
+        <div id="globalMetrics" class="global-only">
+          <article class="metric">
+            <small>RECORDED VISITS</small>
+            <strong id="metricVisits">—</strong>
+          </article>
+        </div>
+
+      </div>
+      <div class="admin-columns">
+        <section class="admin-card">
+          <div class="admin-card-head">
+            <h2>BUILD INVENTORY</h2><button id="refreshBtn" class="small-button">REFRESH ↻</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>VEHICLE</th>
+                  <th>CATEGORY</th>
+                  <th>DISPLAY VALUE</th>
+                  <th>STATUS</th>
+                  <th>ACTIONS</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryRows">
+                <tr>
+                  <td colspan="5">Loading…</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="admin-card" id="globalInquirySection">
+          <div class="admin-card-head">
+            <h2>COMMUNITY INQUIRIES</h2><span class="muted tiny">Newest first</span>
+          </div>
+          <div id="inquiryList" class="inquiry-list">Loading…</div>
+        </section>
+      </div>
+      <section class="admin-card purchase-admin-card">
+        <div class="admin-card-head">
+          <h2>PENDING PURCHASE REQUESTS</h2><span class="muted tiny">Newest first · no payments collected</span>
+        </div>
+        <div id="purchaseRequestList" class="inquiry-list">Loading requests…</div>
+      </section>
+      <div class="admin-footnote">Analytics shown here are first-party website events recorded in Firestore. They are
+        not Meta/TikTok ad impressions, reach, or CPM. Connect each platform's official analytics for paid campaign
+        reporting.</div>
+    </section>
+
+  </main>
+  <dialog id="carEditor" class="editor-dialog">
+    <form id="carForm" class="editor-form">
+      <div class="editor-head">
+        <div>
+          <p class="eyebrow">INVENTORY / EDITOR</p>
+          <h2 id="editorTitle">ADD <em>BUILD.</em></h2>
+        </div><button type="button" class="dialog-close" id="editorClose">×</button>
+      </div><input type="hidden" name="id">
+      <div class="editor-grid">
+        <label>Vehicle name<input name="name" required maxlength="90"></label>
+        <label>Seller / owner name<input name="sellerName" required maxlength="80"
+            placeholder="Player name / seller"></label>
+        <label>Seller Messenger link (optional)<input name="sellerMessenger" type="url" maxlength="300"
+            placeholder="https://m.me/yourpage"></label>
+        <label>Seller Discord link (optional)<input name="sellerDiscord" type="url" maxlength="300"
+            placeholder="https://discord.gg/yourinvite"></label>
+        <label>Year / model<input name="year" maxlength="30" placeholder="e.g. 2020"></label><label>Category<select
+            name="category" required>
+            <option>JDM</option>
+            <option>SUPERCAR</option>
+            <option>MUSCLE</option>
+            <option>DRIFT</option>
+            <option>EURO</option>
+          </select></label><label>Style<input name="style" required maxlength="50"
+            placeholder="e.g. Drift Spec"></label><label>Display value<input name="price" type="number" min="0" step="1"
+            required></label><label>Power / setup<input name="power" maxlength="60"
+            placeholder="e.g. 482 WHP"></label><label>Drivetrain<input name="drive" maxlength="30"
+            placeholder="RWD"></label><label>Transmission<input name="transmission" maxlength="40"></label>
+        <div class="span-2 image-upload-field">
+          <label>Vehicle showroom photos</label>
+          <p class="upload-help">Upload three photos directly from your device: front, side, and rear. JPG, PNG, WEBP,
+            or GIF • Max 8 MB each.</p>
+          <div class="vehicle-image-uploads">
+            <div class="vehicle-image-upload">
+              <label for="imageFrontFile">FRONT VIEW</label>
+              <div class="image-drop-zone angle-drop-zone" id="frontDropZone" tabindex="0" role="button"
+                aria-label="Upload front view photo">
+                <input id="imageFrontFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                <div id="frontUploadPrompt"><strong>＋ ADD FRONT PHOTO</strong><span>Click or drop image</span></div>
+                <img id="frontImagePreview" class="image-preview hidden" alt="Front view preview">
+                <span id="frontImageFileName" class="image-file-name"></span>
+              </div>
+            </div>
+            <div class="vehicle-image-upload">
+              <label for="imageSideFile">SIDE VIEW</label>
+              <div class="image-drop-zone angle-drop-zone" id="sideDropZone" tabindex="0" role="button"
+                aria-label="Upload side view photo">
+                <input id="imageSideFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                <div id="sideUploadPrompt"><strong>＋ ADD SIDE PHOTO</strong><span>Click or drop image</span></div>
+                <img id="sideImagePreview" class="image-preview hidden" alt="Side view preview">
+                <span id="sideImageFileName" class="image-file-name"></span>
+              </div>
+            </div>
+            <div class="vehicle-image-upload">
+              <label for="imageRearFile">REAR VIEW</label>
+              <div class="image-drop-zone angle-drop-zone" id="rearDropZone" tabindex="0" role="button"
+                aria-label="Upload rear view photo">
+                <input id="imageRearFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                <div id="rearUploadPrompt"><strong>＋ ADD REAR PHOTO</strong><span>Click or drop image</span></div>
+                <img id="rearImagePreview" class="image-preview hidden" alt="Rear view preview">
+                <span id="rearImageFileName" class="image-file-name"></span>
+              </div>
+            </div>
+          </div>
+          <p class="upload-help">Photos upload automatically when you save. When editing, existing photos are kept
+            unless replaced. If a view is missing, the front photo is used as a fallback.</p>
+        </div>
+        <label class="span-2">Description<textarea name="description" required minlength="5" maxlength="600"
+            rows="3"></textarea></label><label class="check-label"><input type="checkbox" name="active" checked> Visible
+          on public website</label><label class="check-label"><input type="checkbox" name="featured"> Featured
+          build</label>
+      </div>
+      <p id="carSaveMessage" class="form-note"></p>
+      <div class="editor-actions"><button type="button" class="btn btn-outline" id="cancelEditor">CANCEL</button><button
+          class="btn btn-primary">SAVE BUILD ↗</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="admin.js"></script>
+</body>
+
+</html>

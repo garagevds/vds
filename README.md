@@ -1,82 +1,155 @@
-# VDS GARAGE — CPM2 Virtual Garage (Firebase edition)
+# VDS Garage — CPM2 Community Vehicle Marketplace
 
-A responsive public CPM2 virtual-car showcase plus a Firebase-backed admin dashboard.
+A responsive CPM2 virtual-vehicle marketplace. Buyers browse listings, inspect front/side/rear photos, and contact the named seller directly. VDS does not collect online payments.
 
-## Included
-- Public showroom with live Firestore inventory, search, category filters, sorting, and build detail modal
-- Admin sign-in using Firebase Authentication (email/password)
-- Admin inventory CRUD: add, edit, publish/hide, delete
-- Customer inquiries saved to Firestore and managed in admin (new/contacted/closed)
-- Basic first-party event logging for vehicle detail views and inquiry submissions
-- Responsive layouts for desktop and mobile
+## Features
+
+- Responsive public marketplace with live Firestore listings
+- Search by vehicle, style, category, year/model, or seller
+- Category filters and featured / value sorting
+- Vehicle detail modal with front, side, and rear image selector
+- Seller attribution with direct email and optional phone contact
+- Buyer cart and purchase-request submission (requests start as PENDING; no payment is collected)\n- Admin dashboard purchase-request inbox with status updates\n- Seller email notification through SendGrid and optional SMS through Twilio Cloud Function
+- Firebase Authentication admin login
+- Multiple administrators using a Firestore UID allowlist
+- Admin inventory create, edit, publish/hide, and delete
+- Cloudinary upload for the primary vehicle image; optional hosted URLs for side/rear angles
+- Admin inquiry inbox and basic first-party page/listing events
 - Firestore security rules included
-- Customer contact email configured as `swtv1429@gmail.com`
-- No WhatsApp number configured
 
-## A. Create and configure Firebase (required)
-1. Open https://console.firebase.google.com/ and create a project (suggested ID: `vds-garage`).
-2. Add a **Web App** to the project. Copy the Firebase web configuration.
-3. Open `firebase-config.js` and replace all placeholder values in `firebaseConfig` with the values from Firebase Console → Project settings → Your apps.
-4. In Firebase Console → **Authentication** → Get started → Sign-in method, enable **Email/Password**.
-5. In Authentication → Users, add your administrator account with a strong password. The administrator login email is a separate setting from the public inquiry email.
-6. In `firestore.rules`, replace `REPLACE_WITH_ADMIN_LOGIN_EMAIL` with the exact administrator login email. Publish the rules in Firestore → Rules.
-7. Create a Firestore database in production mode. Choose a region close to your users (for example, an available Southeast Asia region).
-8. In Authentication → Settings → Authorized domains, add your deployed domain (GitHub Pages / Netlify custom domain) if it is not already listed.
+## 1. Configure Firebase
 
-**Important:** Do not share the administrator password. Do not put Firebase service-account JSON or private server credentials in website files. The Firebase web config is designed to be used in a browser; security is enforced by Firestore rules.
+This project already contains a Firebase web app configuration in `firebase-config.js`. Confirm it matches your Firebase project.
 
-## B. Add the first CPM2 builds
-1. Open the deployed site at `/admin.html`.
-2. Sign in using the administrator Firebase Authentication account.
+1. Open Firebase Console and select project `vdsgarage-b9e18`.
+2. Under Authentication → Sign-in method, enable **Email/Password**.
+3. Under Authentication → Users, create each administrator account.
+4. Create a Firestore database if one does not already exist.
+5. Publish the included `firestore.rules` in Firestore → Rules.
+6. In Authentication → Settings → Authorized domains, add your deployed website domain. Add `localhost` when testing locally if needed.
+
+### Add multiple administrators securely
+
+The site uses a UID allowlist, not a hardcoded email list.
+
+For each administrator:
+1. Open Firebase Console → Authentication → Users.
+2. Copy that user's **UID**.
+3. Open Firestore → Data and create a collection named `admins` if needed.
+4. Create a document whose **document ID is exactly the user's UID**.
+5. Add a Boolean field named `active` with value `true`.
+
+Repeat for every administrator. To revoke access, set `active` to `false` or delete that user's allowlist document. Do not give administrators permission to edit the `admins` collection through this public website. The rules intentionally deny client-side writes to `admins`.
+
+The first admin account and its allowlist document must be provisioned by the project owner in Firebase Console (or a trusted Admin SDK environment). A person cannot grant themselves admin access from the website.
+
+## 2. Configure vehicle image uploads
+
+The primary image uploader uses Cloudinary.
+
+1. Sign in to Cloudinary and confirm the Cloud Name and unsigned upload preset in `cloudinary-config.js`.
+2. The preset must be **unsigned** and restricted to image uploads with a reasonable file-size limit.
+3. Never place the Cloudinary API Secret in browser code.
+4. The admin editor uploads the primary image. For the side and rear views, paste the corresponding publicly accessible HTTPS image URLs into the optional fields. If an angle is omitted, the primary image is used as its fallback.
+
+Cloudinary unsigned uploads are public-facing. Restrict the preset's allowed formats, size, and upload options in Cloudinary.
+
+## 3. Add CPM2 listings
+
+1. Open `https://YOUR-DOMAIN/admin.html`.
+2. Sign in with an allowlisted administrator account.
 3. Select **ADD BUILD**.
-4. Fill in the vehicle name, category, style, display price/value, setup details, image URL, and description.
-5. Leave “Visible on public website” checked to publish it.
-6. Use EDIT to update a listing, HIDE to remove it from the public site without deleting it, or DELETE to permanently remove it.
+4. Enter vehicle name, model/year, category, style, display value, setup, and description.
+5. Upload the front, side, and rear photos using the three file upload areas.
+6. Enter the seller/player name and seller email. Add a phone number only if the seller wants it public.
+7. Leave **Visible on public website** checked to publish.
+8. Use EDIT to update, HIDE to unpublish without deleting, or DELETE to permanently remove a listing.
 
-The included sample vehicles are shown only if the Firebase inventory cannot be loaded or there are no active Firestore car documents. Replace them by adding your own actual CPM2 screenshots/build data in the admin.
+Seller contact details entered in the editor are visible to every website visitor. Obtain the seller's permission before publishing their email address or phone number.
 
-## C. Customer inquiries
-The public contact form writes directly to Firestore `inquiries`. Admin can review the name, email, interest, message, and source, then change status to NEW / CONTACTED / CLOSED or delete the inquiry. The public contact email is `swtv1429@gmail.com`, shown in the setup notes for fallback contact. For email delivery notifications, configure a trusted server-side Firebase Extension / Cloud Function or an email form service; never put an email provider secret in browser JavaScript.
+## 4. Buyer and seller flow
 
-## D. Local testing
-Because the site uses JavaScript modules, do not open the HTML using `file://`.
-From this folder run:
+1. Buyer searches and filters CPM2 vehicle listings.
+2. Buyer opens a listing and switches between front, side, and rear views.
+3. Buyer reviews the seller identity, vehicle information, and display value.
+4. Buyer contacts the named seller directly by email or phone (if supplied).
+5. Buyer and seller confirm the vehicle, availability, value, payment method, and in-game handover independently.
+
+**Payment policy:** VDS Garage has no online payment method. It does not collect, hold, or process buyer funds. Buyers and sellers arrange payment and the in-game exchange directly. VDS cannot guarantee a transaction or verify a seller's claims; users should confirm all details in-game before proceeding.
+
+## 5. Website support inquiries
+
+The general contact form is for website support, collaboration, and listing requests. Submissions are stored in Firestore and visible in the admin dashboard. Firestore does not automatically send an email notification. For email delivery, add a trusted server-side Firebase Cloud Function / Extension or a reputable form service; do not put email-provider secrets in frontend files.
+
+## 6. Local testing
+
+JavaScript modules should not be opened through `file://`. From the project folder run:
 
 ```bash
 python -m http.server 8000
 ```
 
-Open:
-- Public site: http://localhost:8000
-- Admin dashboard: http://localhost:8000/admin.html
+Then open:
+- Public website: `http://localhost:8000`
+- Admin dashboard: `http://localhost:8000/admin.html`
 
-Add `localhost` to Firebase Authentication authorized domains if required.
+The local server is only for local development/testing. It is **not required** when the website is deployed to GitHub Pages or another static host.
 
-## E. Deploy
+## 7. Deploy to GitHub Pages
 
-### GitHub Pages
-1. Create a GitHub repository and upload all project files to its root.
-2. Open Settings → Pages.
-3. Select Deploy from a branch → `main` → `/ (root)` → Save.
-4. Wait for GitHub Pages to publish.
+1. Upload all files and the `image/` folder to the repository root.
+2. Open GitHub repository → Settings → Pages.
+3. Select Deploy from a branch, choose `main`, and choose `/ (root)`.
+4. Save and wait for GitHub Pages to publish.
 5. Add the published domain to Firebase Authentication → Authorized domains.
-6. Test both `/` and `/admin.html`.
+6. Test the public site and `/admin.html` on the deployed domain.
 
-### Netlify
-1. Sign in to Netlify → Add new site → Deploy manually.
-2. Drag the entire project folder into the deploy area.
-3. Add the Netlify domain to Firebase Authentication → Authorized domains.
-4. Test both the public site and `/admin.html`.
+Netlify and other static hosts can also serve this project. Deploy the complete project folder without changing the relative file structure.
 
-## F. Analytics and advertising campaign measurement
-This version records limited first-party website events in Firestore (`siteEvents`). The admin's “Recorded visits” card counts `page_view` events; vehicle views and inquiry submissions are also recorded. This is not a full analytics product and does not measure impressions, reach, paid-ad CPM, click-through rate, or ad spend.
+## Important notes
 
-For real campaign reporting, create GA4, Meta Pixel, and TikTok Pixel accounts and add the official IDs using their current installation instructions. Add a privacy notice/consent flow appropriate to your audience and jurisdiction before enabling advertising cookies/pixels. Use the official Ads Manager dashboards for ad impressions, CPM, spend, and conversions.
+- This is a CPM2 virtual marketplace, not a real-world car dealership or an official CPM2 service.
+- Display values are in-game listing values only. They are not currency prices or payment requests.
+- No online payment gateway is implemented by design.
+- Admin authentication and database authorization are enforced by Firebase Authentication and Firestore rules. Keep the `admins` collection owner-managed.
+- Public Firebase web configuration is expected in a client-side app; Firestore rules provide authorization. Never publish service-account credentials or private API secrets.
+- Set Firebase/Cloudinary usage alerts and periodically back up Firestore data.
 
-## G. Scope and safety notes
-- VDS Garage is presented as an independent CPM2 community/virtual garage, not an official game service.
-- Prices are display values for virtual showcase context only. The site does not sell real vehicles or process payments.
-- No WhatsApp number was supplied, so WhatsApp is not enabled.
-- The inquiry email is `swtv1429@gmail.com`; direct email delivery is not automatically sent by Firestore. Inquiries are stored in Firestore and visible in the admin dashboard.
-- Firebase usage may incur charges beyond free quotas. Set budget alerts in Google Cloud Billing.
-- Back up Firestore data before making major changes.
+
+## 8. Cart, pending requests, and seller notifications
+
+The buyer adds one or more vehicles to the browser cart, enters their name and email (phone optional), and submits a purchase request. Each item creates a `purchaseRequests` document with status `pending`. The request appears in the private admin dashboard, where an admin can mark it contacted, completed, or cancelled. The public website does not expose buyer contact details or publish private purchase requests.
+
+### Deploy seller notifications (optional but recommended)
+
+Notifications must run in a trusted server environment. Do not send email or SMS directly from `app.js`, and never put provider API keys in browser files.
+
+1. Install Firebase CLI and initialize Cloud Functions in this project if not already initialized (`firebase init functions`; choose JavaScript and Node 20).
+2. From the `functions/` folder run `npm install`.
+3. Configure SendGrid sender authentication and set secrets:
+   - `firebase functions:secrets:set SENDGRID_API_KEY`
+   - `firebase functions:secrets:set NOTIFY_FROM_EMAIL` (a verified sender address)
+4. For SMS, create a Twilio account, verify/enable the destination number as required, and set:
+   - `firebase functions:secrets:set TWILIO_ACCOUNT_SID`
+   - `firebase functions:secrets:set TWILIO_AUTH_TOKEN`
+   - `firebase functions:secrets:set TWILIO_FROM_NUMBER`
+5. Deploy email notification with `firebase deploy --only functions:notifySellerByEmail`.
+6. To enable SMS too, set the three Twilio secrets above, then deploy `firebase deploy --only functions:notifySellerBySms`.
+7. Publish the updated root `firestore.rules` in Firebase Console → Firestore → Rules.
+8. Test with a seller account that has a valid email and/or phone. Check Cloud Functions logs and provider delivery logs.
+
+Email/SMS delivery requires provider accounts, billing, sender verification, and region/country support. If only email secrets are configured, email works without SMS. If no provider is configured, the purchase request is still saved as PENDING and visible to admins, but no automatic seller notification is sent. SMS is optional and may incur provider charges.
+
+**Privacy and safety:** Seller email/phone is taken from the vehicle listing and sent server-side. Buyer details are visible only to admins and the seller receiving the notification. Do not add a public page that lists pending requests. A cart item is not a reservation or confirmed sale; the seller must confirm availability with the buyer. No payment is collected by VDS.
+
+
+## 9. Private per-administrator dashboards
+
+See `PRIVATE-ADMIN-DASHBOARDS-SETUP.txt` for the required Firebase setup and migration. Each administrator's listings and buyer requests are isolated by Firebase Auth UID and enforced by Firestore rules. The main administrator's `admins/{uid}` document uses `role: superadmin`; other accounts use `role: admin`. Existing car documents must be assigned an `ownerUid` before they appear in a normal administrator's dashboard. The correct allowlist collection is `admins` (plural), with UID document IDs.
+
+
+## Contact desk: Admin Contact and Builder Contact
+
+The public contact form has a destination selector. **Admin Contact** submits a normal website-support inquiry. **Builder Contact** is a build submission and requires the sender's name, email, exactly three photos (front/side/rear), and a message. Builder photos are uploaded to the configured Cloudinary unsigned image preset, then their HTTPS URLs are stored with the inquiry in Firestore. Active admins can view the submission and its three photos in Community Inquiries.
+
+Before deploying, verify the Cloudinary cloud name and unsigned upload preset in `cloudinary-config.js`. Restrict the unsigned preset to image uploads, allowed image formats, and an 8 MB maximum. Publish the updated `firestore.rules` from this ZIP in Firebase Console → Firestore Database → Rules. The new form writes `contactType` and `images`; old inquiry documents remain readable. This form saves inquiries to the shared admin inbox; it does not itself send an email notification. Email notifications require a separately configured server-side email provider/function.
