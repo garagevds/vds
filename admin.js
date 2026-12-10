@@ -78,7 +78,9 @@ onAuthStateChanged(auth, async user => {
       ? "MAIN ADMINISTRATOR · You can view and manage all accounts' listings and seller requests."
       : "ADMIN DASHBOARD · Your listings and buyer requests remain private. You can also view the shared community inquiry inbox.";
     $("#globalMetrics").classList.toggle("hidden", !isSuperAdmin);
+    $("#metricGrid").classList.toggle("superadmin-layout", isSuperAdmin);
     $("#globalInquirySection").classList.remove("hidden");
+    $("#builderManagementSection")?.classList.toggle("hidden", !isSuperAdmin);
     showError($("#loginMessage"), "");
     await refreshAll();
   } catch (err) {
@@ -94,7 +96,9 @@ $("#refreshBtn").addEventListener("click", refreshAll);
 async function refreshAll() {
   try {
     await Promise.all([loadInventory(), loadPurchaseRequests(), loadInquiries()]);
-    if (isSuperAdmin) await loadEvents();
+    if (isSuperAdmin) {
+      await Promise.all([loadEvents(), loadBuilderDirectory()]);
+    }
   } catch (e) {
     console.error("Admin dashboard data load failed:", e);
     showError($("#loginMessage"), `Dashboard could not load (${e.code || "unknown error"}): ${friendlyError(e)}. If a filtered query fails, publish the included firestore.rules and create the suggested Firestore index if Firebase prompts you.`);
@@ -141,8 +145,10 @@ async function loadInquiries() {
   $("#metricNew").textContent = inquiries.filter(i => i.status === "new").length;
   $("#inquiryList").innerHTML = inquiries.length ? inquiries.map(i => `<article class="inquiry-item">
     <h3>${esc(i.name)} <span class="status-pill">${esc((i.status || "new").toUpperCase())}</span></h3>
-    <small>${i.createdAt?.toDate ? i.createdAt.toDate().toLocaleString() : "Date pending"} • ${esc(i.interest || "General")}</small>
+    <small>${i.createdAt?.toDate ? i.createdAt.toDate().toLocaleString() : "Date pending"} • ${esc(i.contactType === "builder" ? "BUILDER CONTACT / BUILD SUBMISSION" : i.contactType === "admin" ? "ADMIN CONTACT" : (i.interest || "General"))}</small>
     <p>${esc(i.message)}</p><p><a href="mailto:${encodeURIComponent(i.email)}">${esc(i.email)}</a> • Source: ${esc(i.source || "website")}</p>
+    ${i.contactType === "builder" ? `<p><b>Assigned builder:</b> ${esc(i.assignedBuilderName || "Not recorded")}</p>` : ""}
+    ${Array.isArray(i.images) && i.images.length ? `<div class="inquiry-photo-grid">${i.images.slice(0, 3).map((url, index) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(url)}" alt="Builder submission photo ${index + 1}" loading="lazy"></a>`).join("")}</div>` : ""}
     ${isSuperAdmin ? `<div class="inquiry-actions"><select class="status-select" data-status="${i.id}">
       <option value="new" ${i.status === "new" ? "selected" : ""}>NEW</option>
       <option value="contacted" ${i.status === "contacted" ? "selected" : ""}>CONTACTED</option>
@@ -184,6 +190,31 @@ async function loadPurchaseRequests() {
 async function loadEvents() {
   const snap = await getDocs(query(collection(db, "siteEvents"), orderBy("createdAt", "desc"), limit(500)));
   $("#metricVisits").textContent = snap.docs.filter(d => d.data().type === "page_view").length;
+}
+
+async function loadBuilderDirectory() {
+  const host = $("#builderDirectory");
+  if (!host) return;
+  const snap = await getDocs(collection(db, "builders"));
+  const builders = snap.docs.map(d => ({ uid: d.id, ...d.data() }))
+    .sort((a, b) => String(a.displayName || "").localeCompare(String(b.displayName || "")));
+  host.innerHTML = builders.length ? builders.map(b => `<article class="inquiry-item">
+    <h3>${esc(b.displayName || "Unnamed builder")} <span class="status-pill">${b.active === true ? (b.available === true ? "AVAILABLE" : "UNAVAILABLE") : "INACTIVE"}</span></h3>
+    <p>${esc(b.email || "No email recorded")} · ${esc(b.uid)}</p>
+    <div class="inquiry-actions"><button class="small-button" data-builder-active="${esc(b.uid)}" data-next-active="${b.active === true ? "false" : "true"}">${b.active === true ? "DEACTIVATE" : "ACTIVATE"}</button></div>
+  </article>`).join("") : '<p class="muted">No builder accounts have been registered yet.</p>';
+  host.querySelectorAll("[data-builder-active]").forEach(button => button.addEventListener("click", async () => {
+    const uid = button.dataset.builderActive, nextActive = button.dataset.nextActive === "true";
+    if (!confirm(`${nextActive ? "Activate" : "Deactivate"} this builder account?`)) return;
+    try {
+      await updateDoc(doc(db, "builders", uid), {
+        active: nextActive,
+        ...(nextActive ? {} : { available: false, visibility: "private" }),
+        updatedAt: serverTimestamp()
+      });
+      await loadBuilderDirectory();
+    } catch (error) { alert(friendlyError(error)); }
+  }));
 }
 
 // Three independent image uploads with previews and drag-and-drop.
