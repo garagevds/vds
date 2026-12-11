@@ -139,10 +139,10 @@ function openDetails(id) {
       <div class="dialog-price">${money(vehicle.price)} <small>IN-GAME DISPLAY VALUE</small></div>
       <p>${safeText(vehicle.description || "No description provided.")}</p>
       <div class="spec-grid">${[
-        ["YEAR / MODEL", vehicle.year], ["POWER / SETUP", vehicle.power],
-        ["DRIVETRAIN", vehicle.drive], ["TRANSMISSION", vehicle.transmission],
-        ["STYLE", vehicle.style], ["CATEGORY", vehicle.category]
-      ].map(([label, value]) => `<div class="spec"><small>${label}</small><b>${safeText(value || "Not specified")}</b></div>`).join("")}</div>
+      ["YEAR / MODEL", vehicle.year], ["POWER / SETUP", vehicle.power],
+      ["DRIVETRAIN", vehicle.drive], ["TRANSMISSION", vehicle.transmission],
+      ["STYLE", vehicle.style], ["CATEGORY", vehicle.category]
+    ].map(([label, value]) => `<div class="spec"><small>${label}</small><b>${safeText(value || "Not specified")}</b></div>`).join("")}</div>
       <section class="seller-panel">
         <div><small>SELLER / LISTED BY</small><h3>${safeText(sellerLabel(vehicle))}</h3>
         ${email ? `<p>${safeText(email)}</p>` : ""}
@@ -292,19 +292,39 @@ builderPhotoFields.forEach(field => {
   });
 });
 
+
 async function uploadContactImage(file) {
   const { cloudName, uploadPreset } = cloudinaryConfig;
-  if (!cloudName || cloudName === "lds9xgxy" || !uploadPreset || uploadPreset === "image_collectors") {
-    throw new Error("Image uploads are not configured. Please contact the website administrator.");
+
+  // Check only whether the configuration is missing.
+  if (!cloudName || !uploadPreset) {
+    throw new Error(
+      "Cloudinary configuration is missing. Please check cloudinary-config.js."
+    );
   }
+
   const body = new FormData();
   body.append("file", file);
   body.append("upload_preset", uploadPreset);
   body.append("folder", "vds-builder-submissions");
-  const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`;
-  const response = await fetch(endpoint, { method: "POST", body });
+
+  const endpoint =
+    `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
+
+  const response = await fetch(endpoint, {
+    method: "POST",
+    body
+  });
+
   const result = await response.json();
-  if (!response.ok || !result.secure_url) throw new Error(result.error?.message || "A build photo could not be uploaded.");
+
+  if (!response.ok || !result.secure_url) {
+    console.error("Cloudinary upload error:", result);
+    throw new Error(
+      result.error?.message || "A build photo could not be uploaded."
+    );
+  }
+
   return result.secure_url;
 }
 
