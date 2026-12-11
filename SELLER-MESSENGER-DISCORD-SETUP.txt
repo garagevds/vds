@@ -1,0 +1,30 @@
+VDS GARAGE — SELLER MESSENGER / DISCORD CONTACT
+
+WHAT CHANGED
+- Buyers add a vehicle to cart, fill out the buyer request form, and submit it.
+- Each purchase request is saved to Firestore purchaseRequests with status=pending.
+- After successful submission, a contact popup appears with the selected seller's Messenger and/or Discord link.
+- No online payment is processed.
+
+ADD SELLER LINKS
+1. Sign in to admin.html with the seller/admin account that owns the listing.
+2. Add or edit the vehicle listing.
+3. Fill in Seller Messenger link and/or Seller Discord link.
+4. Save the build.
+
+MESSENGER
+Use the seller's Facebook Page Messenger link, usually https://m.me/PAGE_USERNAME.
+The seller must provide the correct Page username/link.
+
+DISCORD
+Use a Discord server invite such as https://discord.gg/INVITE_CODE, or a Discord profile URL if appropriate.
+A server invite opens the seller's server, not necessarily a direct message. Discord may restrict DMs based on privacy settings, shared servers, or message-request settings.
+
+COST / LIMITATIONS
+These are ordinary HTTPS links. There is no paid messaging API and no additional fee from this website for opening the links. Buyers and sellers still need their own Messenger/Discord accounts and internet access.
+The website saves the pending request first; it does not automatically send the buyer's message into Messenger or Discord. The buyer must press Send inside the chosen app.
+
+SECURITY
+The popup only opens HTTPS links on m.me / messenger.com and discord.gg / discord.com.
+
+

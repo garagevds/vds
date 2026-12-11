@@ -1,0 +1,44 @@
+VDS GARAGE DEPLOYMENT CHECKLIST
+
+[ ] Firebase Email/Password sign-in enabled
+[ ] Each admin account created in Firebase Authentication
+[ ] Each admin UID added as admins/{UID} with active=true
+[ ] firestore.rules published
+[ ] Firebase authorized domains include deployed domain
+[ ] Cloudinary cloudName and unsigned uploadPreset verified
+[ ] Cloudinary unsigned preset restricted to image uploads
+[ ] Test listing with front/side/rear photos
+[ ] Test seller email and optional phone contact
+[ ] Test search, category filter, sorting, and mobile navigation
+[ ] Test add/edit/hide/publish/delete as an admin
+[ ] Test contact form and admin inquiry inbox
+[ ] Confirm no payment gateway or checkout is present
+[ ] Confirm seller has consented to public contact details
+[ ] Verify all pages on the deployed domain
+
+LOCAL TESTING
+python -m http.server 8000
+
+Open http://localhost:8000 and http://localhost:8000/admin.html
+The local server is not required after static deployment.
+
+
+VEHICLE RESERVATION AND EXPIRATION UPDATE
+- Deploy Firestore rules: firebase deploy --only firestore:rules
+- Install/update Functions dependencies from the functions folder: npm install
+- Deploy Functions: firebase deploy --only functions
+- The scheduled function expires unreserved active listings after 7 days (runs hourly (Asia/Manila time zone)).
+- The callable submitPurchaseRequests function atomically creates buyer requests and marks cars pending.
+- When a request is marked completed, its car becomes sold and is removed from the public list.
+- When a request is cancelled, its car becomes available again only if its 7-day listing period has not expired.
+- Existing listings use their createdAt timestamp; listings without createdAt cannot be aged accurately and should be reviewed manually.
+
+
+IMPORTANT DEPLOYMENT NOTES
+- Install the Firebase CLI if it is not already installed and authenticate with the project owner account.
+- From the project folder, run: cd functions && npm install && cd ..
+- Deploy backend and rules: firebase deploy --only functions,firestore:rules
+- Deploy the updated static website to the GitHub Pages repository after extracting the deployment ZIP.
+- Scheduled Cloud Functions may require the Firebase project to use the Blaze (pay-as-you-go) billing plan and Cloud Scheduler billing. Check Firebase billing before deployment.
+- Listings are hidden from the public Sell List once reserved. They are not permanently deleted; expired and sold records remain available in admin history.
+- Reservation is atomic: concurrent buyers cannot both reserve the same vehicle. If any vehicle in a multi-car cart is unavailable, the entire cart submission is rejected.

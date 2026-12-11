@@ -1,0 +1,21 @@
+VDS ADMIN / SUPERADMIN HISTORY UPDATE
+
+Files updated:
+- admin.html: added superadmin-only oversight dashboard panels.
+- admin.css: refined admin layout and history card styling.
+- admin.js: records successful admin logins, vehicle posts/updates, builder activation changes, and purchase-request status changes. Shows login history, buyer request/completion history, recent listings with assigned account, builder directory, and activity log.
+- firestore.rules: added auditLogs rules.
+
+DEPLOY:
+1. Replace these files in your repository with the updated versions.
+2. Open Firebase Console > Firestore Database > Rules.
+3. Publish the included firestore.rules.
+4. Deploy the updated website.
+5. Sign in as a superadmin and refresh the dashboard.
+
+NOTES:
+- Login history begins after this update is deployed; it cannot reconstruct logins from before audit logging existed.
+- Completed purchase requests are marked by an admin/seller. VDS does not collect payments and this dashboard cannot independently verify that an in-game sale/payment occurred.
+- Existing vehicle documents may not contain ownerEmail. Their listing history falls back to sellerEmail or ownerUid. New listings store ownerEmail.
+- auditLogs are client-recorded application events. They are append-only under these rules and readable only by superadmins, but they are not a tamper-proof security audit system.
+- Firestore may prompt for indexes if your project has disabled automatic single-field indexes; create any index Firebase explicitly requests.

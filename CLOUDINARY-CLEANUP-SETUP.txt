@@ -1,0 +1,25 @@
+VDS GARAGE - CLOUDINARY EXPIRED LISTING IMAGE CLEANUP
+
+Behavior
+- A vehicle listing expires after 7 days and is removed from public inventory.
+- Expired vehicle records and purchase history remain in Firestore.
+- 30 days after expiredAt, a scheduled Firebase Function deletes only the Cloudinary images associated with that expired listing.
+- Sold and pending listings are never selected for image cleanup.
+- Cleanup failures are logged and retried by the next daily schedule.
+
+Required secure setup
+1. In the Cloudinary Console, obtain the API Key and API Secret for cloud lds9xgxy.
+2. From the project root run:
+   firebase functions:secrets:set CLOUDINARY_API_KEY
+   firebase functions:secrets:set CLOUDINARY_API_SECRET
+   Enter the values when prompted. Never put the API Secret in cloudinary-config.js, GitHub Pages, or browser JavaScript.
+3. Deploy backend functions:
+   cd functions && npm install && cd ..
+   firebase deploy --only functions
+4. Confirm the cleanup function is deployed and check its Cloud Functions logs after the first scheduled run.
+
+Notes
+- New vehicle uploads now save Cloudinary public IDs alongside their URLs.
+- For older listings, the backend attempts to derive the public ID from the original Cloudinary URL. If a URL uses unusual transformations or a non-Cloudinary host, it will not be deleted automatically; inspect logs and handle it manually.
+- This function deletes image assets only. It does not delete Firestore vehicle documents, purchase requests, or audit history.
+- The cleanup schedule runs daily, so deletion occurs on the first run after the 30-day retention threshold, not at an exact second.

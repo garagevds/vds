@@ -1,0 +1,31 @@
+VDS GARAGE — CLOUDINARY UPLOAD FIX
+
+ROOT CAUSE
+admin.js previously rejected the exact configured values "lds9xgxy" and
+"image_collectors" as though they were placeholders. This caused the upload
+function to stop before sending the file to Cloudinary.
+
+FIX APPLIED
+The validation now rejects only missing/blank cloudName or uploadPreset values.
+The existing cloudinary-config.js values are preserved:
+  cloudName: lds9xgxy
+  uploadPreset: image_collectors
+
+DEPLOY
+1. Upload the contents of this folder to the GitHub repository branch/folder
+   currently published by GitHub Pages.
+2. Ensure admin.js and cloudinary-config.js are deployed together.
+3. Hard-refresh /vds/admin.html (Ctrl+Shift+R) after deployment.
+4. Sign in, select JPG/PNG/WEBP/GIF images no larger than 8 MB each, and save
+   a test listing with front, side, and rear photos.
+5. Confirm the assets appear in the Cloudinary Media Library and the image URLs
+   are saved in the corresponding Firestore car document.
+
+CLOUDINARY REQUIREMENT
+The preset "image_collectors" must exist in cloud "lds9xgxy" and have Signing
+Mode set to Unsigned. This source-code fix cannot verify account-side settings.
+Never add the Cloudinary API Secret to frontend files.
+
+SCOPE
+Only admin.js validation and this deployment note were changed. Firebase config,
+Firestore rules, public showroom, styling, and other application files are kept.
